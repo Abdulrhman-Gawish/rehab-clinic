@@ -29,7 +29,6 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { memoryStorage } from 'multer';
 import { Auth } from '../../common/decorators/api-auth.decorator.js';
 import { CurrentActor } from '../../common/decorators/current-user.decorator.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
@@ -39,10 +38,6 @@ import {
 } from '../../common/dto/pagination.dto.js';
 import { UserRole } from '../../common/enums/user-role.enum.js';
 import type { Actor } from '../../common/interfaces/authenticated-request.interface.js';
-import {
-  MAX_UPLOAD_BYTES,
-  type UploadedFileData,
-} from '../../common/storage/file-type.util.js';
 import {
   REVIEW_ATTACHMENTS_FIELD,
   REVIEW_ATTACHMENTS_MAX,
@@ -58,15 +53,17 @@ import {
   ListClientReviewsQueryDto,
   UpdateClientReviewDto,
 } from './dto/client-review.dto.js';
+import type { ReviewUploadFile } from './review-upload.storage.js';
 
 // Guards run before interceptors: a non-OWNER gets 403 before any file is
-// read. Browsers send UTF-8 file names (Arabic ones too); busboy would read
-// them as latin1 by default.
+// read. The files stream to disk through the module's ReviewUploadStorage,
+// which also enforces the per-file size limits (5 MB, a video 200 MB).
+// Browsers send UTF-8 file names (Arabic ones too); busboy would read them
+// as latin1 by default.
 const AttachmentsUpload = () =>
   UseInterceptors(
     FilesInterceptor(REVIEW_ATTACHMENTS_FIELD, REVIEW_ATTACHMENTS_MAX, {
-      storage: memoryStorage(),
-      limits: { fileSize: MAX_UPLOAD_BYTES, files: REVIEW_ATTACHMENTS_MAX },
+      limits: { files: REVIEW_ATTACHMENTS_MAX },
       defParamCharset: 'utf8',
     }),
   );
@@ -81,11 +78,15 @@ const multipartSchema = (required: string[], update = false) => ({
         type: 'array',
         items: { type: 'string', format: 'binary' },
         maxItems: REVIEW_ATTACHMENTS_MAX,
-        description: `JPG, PNG, WEBP or PDF, 5 MB each, at most ${REVIEW_ATTACHMENTS_MAX} per review`,
+        description: `JPG, PNG, WEBP or PDF (5 MB each), and for a VIDEO review its one MP4, MOV or WEBM video (200 MB); at most ${REVIEW_ATTACHMENTS_MAX} per review`,
       },
       reviewType: { type: 'string', enum: Object.values(ClientReviewType) },
       clientName: { type: 'string', minLength: 2, maxLength: 120 },
-      content: { type: 'string', maxLength: REVIEW_CONTENT_MAX },
+      content: {
+        type: 'string',
+        maxLength: REVIEW_CONTENT_MAX,
+        description: 'Required unless reviewType is VIDEO',
+      },
       keywords: {
         type: 'array',
         items: { type: 'string' },
@@ -116,19 +117,22 @@ export class ClientReviewsController {
   @ApiOperation({
     summary: 'Add a review (multipart: fields + `attachments` files)',
     description:
-      'Every file is checked from its content (magic bytes) before anything is stored.',
+      'Every file is checked from its content (magic bytes) as it arrives; a refused one stops the upload and nothing is kept. A VIDEO review needs exactly one video; other types take none.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody(multipartSchema(['reviewType', 'clientName', 'content']))
   @ApiCreatedResponse({ type: ClientReviewResponseDto })
-  @ApiPayloadTooLargeResponse({ type: ErrorResponseDto })
+  @ApiPayloadTooLargeResponse({
+    type: ErrorResponseDto,
+    description: 'A picture or PDF above 5 MB; VIDEO_TOO_LARGE above 200 MB',
+  })
   @ApiUnprocessableEntityResponse({
     type: ErrorResponseDto,
-    description: 'UNSUPPORTED_FILE_TYPE',
+    description: 'UNSUPPORTED_FILE_TYPE, UNSUPPORTED_VIDEO_TYPE',
   })
   create(
     @Body() dto: CreateClientReviewDto,
-    @UploadedFiles() files: UploadedFileData[] | undefined,
+    @UploadedFiles() files: ReviewUploadFile[] | undefined,
     @CurrentActor() actor: Actor,
   ): Promise<ClientReviewResponseDto> {
     return this.reviews.create(dto, files ?? [], actor);
@@ -165,15 +169,18 @@ export class ClientReviewsController {
   @ApiBody(multipartSchema([], true))
   @ApiOkResponse({ type: ClientReviewResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
-  @ApiPayloadTooLargeResponse({ type: ErrorResponseDto })
+  @ApiPayloadTooLargeResponse({
+    type: ErrorResponseDto,
+    description: 'A picture or PDF above 5 MB; VIDEO_TOO_LARGE above 200 MB',
+  })
   @ApiUnprocessableEntityResponse({
     type: ErrorResponseDto,
-    description: 'UNSUPPORTED_FILE_TYPE',
+    description: 'UNSUPPORTED_FILE_TYPE, UNSUPPORTED_VIDEO_TYPE',
   })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateClientReviewDto,
-    @UploadedFiles() files: UploadedFileData[] | undefined,
+    @UploadedFiles() files: ReviewUploadFile[] | undefined,
     @CurrentActor() actor: Actor,
   ): Promise<ClientReviewResponseDto> {
     return this.reviews.update(id, dto, files ?? [], actor);
@@ -193,7 +200,15 @@ export class ClientReviewsController {
 
   @Get(':id/attachments/:attachmentId')
   @ApiOperation({ summary: 'An attachment file (streamed, never public)' })
-  @ApiProduces('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
+  @ApiProduces(
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'application/pdf',
+    'video/mp4',
+    'video/quicktime',
+    'video/webm',
+  )
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
   async attachment(

@@ -294,12 +294,19 @@ npm run start:dev
     - Owner → **Client reviews** (`/owner/reviews`, in the Website group). Other roles never see it, are sent back to
       their own home from `/owner/reviews...`, and the API answers 403 to them.
     - The list: search (client, text, keyword; Arabic spelling variants match), type and status filters (kept in the
-      URL), 20 per page from the server. Each row has **view** (dialog with the whole text, the keywords and the files,
-      pictures previewed), **edit**, **publish / unpublish** and **delete** (red confirm).
-    - The form (`/owner/reviews/new`, `/owner/reviews/:id/edit`): review type (Text, Image, Gallery), client name, the
-      review, keywords (Enter or a comma adds one), the attachments (click or drop on the box; JPG, PNG, WEBP or PDF,
-      5 MB each, 10 per review; × removes one) and **Published**. One save sends everything; **Cancel** asks first when
-      something changed.
+      URL), 20 per page from the server. Each row has **view** (dialog with the video, the whole text, the keywords and
+      the files, pictures previewed), **edit**, **publish / unpublish** and **delete** (red confirm).
+    - The form (`/owner/reviews/new`, `/owner/reviews/:id/edit`): review type (Text, Image, Gallery, Video), client
+      name, the review, keywords (Enter or a comma adds one), the attachments (click or drop on the box; JPG, PNG, WEBP
+      or PDF, 5 MB each, 10 per review; × removes one) and **Published**. One save sends everything; **Cancel** asks
+      first when something changed.
+    - **Video** reviews: a Video field (click or drop; MP4, MOV or WebM, up to 200 MB) previews the picked video in the
+      page, with **Replace video** and **Remove video**; the text becomes optional and pictures or PDFs can go beside
+      the video. A video dropped on another type asks for the Video type first; switching a review with a video to
+      another type warns that saving removes it. Saving shows the upload progress (sent / total, percent) with
+      **Cancel upload**, and the browser asks before the tab is closed mid-upload. A saved video loads only when
+      **Play** is pressed (it can be 200 MB), with its download progress; a format the browser can't play offers
+      **Download** instead.
 
 Times are shown in Africa/Cairo, with Western digits in both languages. API errors appear as an error toast (top end
 of the screen) in the UI language, with the technical details (status, `code`, message) folded underneath. When a

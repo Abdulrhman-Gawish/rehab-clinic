@@ -1,9 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import {
@@ -15,11 +10,7 @@ import {
   FileStorage,
   type StoredFile,
 } from '../../common/storage/file-storage.service.js';
-import {
-  checkUpload,
-  type DetectedType,
-  type UploadedFileData,
-} from '../../common/storage/file-type.util.js';
+import type { DetectedType } from '../../common/storage/file-type.util.js';
 import { ClinicTimeService } from '../../common/time/clinic-time.service.js';
 import { escapeLike } from '../../common/utils/sql.util.js';
 import type { AuditValues } from '../audit/entities/audit-log.entity.js';
@@ -32,10 +23,17 @@ import {
   contentDisposition,
 } from './attachment-file-name.js';
 import {
-  REVIEW_ATTACHMENTS_FIELD,
   REVIEW_ATTACHMENTS_MAX,
-  REVIEW_STORAGE_PREFIX,
+  REVIEW_VIDEOS_MAX,
 } from './client-reviews.constants.js';
+import { ClientReviewType } from './client-reviews.enums.js';
+import {
+  contentRequired,
+  tooManyAttachments,
+  tooManyVideos,
+  videoNotAllowed,
+  videoRequired,
+} from './client-reviews.errors.js';
 import {
   toClientReview,
   toClientReviewSummary,
@@ -49,6 +47,7 @@ import type {
 } from './dto/client-review.dto.js';
 import { ClientReviewAttachment } from './entities/client-review-attachment.entity.js';
 import { ClientReview } from './entities/client-review.entity.js';
+import type { ReviewUploadFile } from './review-upload.storage.js';
 
 // Audited with their old and new values (like blog posts); attachments by
 // file name (attachmentsAdded / attachmentsRemoved).
@@ -72,25 +71,38 @@ interface StoredUpload {
   sizeBytes: number;
 }
 
-const tooManyAttachments = () =>
-  new BadRequestException({
-    message: 'Validation failed',
-    details: [
-      {
-        field: REVIEW_ATTACHMENTS_FIELD,
-        errors: [`a review has at most ${REVIEW_ATTACHMENTS_MAX} attachments`],
-        constraints: ['arrayMaxSize'],
-      },
-    ],
-  });
+const isVideoMime = (mimeType: string) => mimeType.startsWith('video/');
+
+/**
+ * The rules between the type, the text and the files of a review as it will
+ * be saved: a VIDEO review has exactly one video and may have no text; the
+ * other types need text and take no video. Pictures and PDFs go with any type.
+ */
+function checkReview(
+  reviewType: ClientReviewType,
+  content: string,
+  attachmentCount: number,
+  videoCount: number,
+): void {
+  if (attachmentCount > REVIEW_ATTACHMENTS_MAX) throw tooManyAttachments();
+  if (videoCount > REVIEW_VIDEOS_MAX) throw tooManyVideos();
+  if (reviewType === ClientReviewType.VIDEO) {
+    if (videoCount === 0) throw videoRequired();
+  } else {
+    if (videoCount > 0) throw videoNotAllowed();
+    if (!content) throw contentRequired();
+  }
+}
 
 /**
  * Client reviews (testimonials): OWNER only, every endpoint. A review is
  * written with its attachments in one request; PATCH changes the fields
  * sent, adds new files and removes attachments by id. DELETE and removed
  * attachments are soft (deleted_at): rows and files stay, the API answers
- * 404 for them. Attachments follow the shared upload rules (JPG, PNG, WEBP
- * or PDF checked by content, 5 MB each), at most 10 per review.
+ * 404 for them. Files arrive already stored (ReviewUploadStorage checked
+ * their content and size): JPG, PNG, WEBP or PDF of 5 MB, or one MP4, MOV or
+ * WEBM video of 200 MB; at most 10 per review. Whatever fails after that
+ * discards the request's files, so a refused request leaves nothing behind.
  */
 @Injectable()
 export class ClientReviewsService {
@@ -103,19 +115,25 @@ export class ClientReviewsService {
 
   async create(
     dto: CreateClientReviewDto,
-    files: UploadedFileData[],
+    files: ReviewUploadFile[],
     actor: Actor,
   ): Promise<ClientReviewResponseDto> {
-    if (files.length > REVIEW_ATTACHMENTS_MAX) throw tooManyAttachments();
-    const stored = await this.storeAll(files);
+    const stored = this.received(files);
+    const content = dto.content ?? '';
     const id = await this.dataSource
       .transaction(async (manager) => {
+        checkReview(
+          dto.reviewType,
+          content,
+          stored.length,
+          stored.filter((file) => isVideoMime(file.type.mimeType)).length,
+        );
         const repository = manager.getRepository(ClientReview);
         const review = await repository.save(
           repository.create({
             reviewType: dto.reviewType,
             clientName: dto.clientName,
-            content: dto.content,
+            content,
             keywords: dto.keywords ?? [],
             isPublished: dto.isPublished ?? false,
             createdById: actor.userId as string,
@@ -211,11 +229,10 @@ export class ClientReviewsService {
   async update(
     id: string,
     dto: UpdateClientReviewDto,
-    files: UploadedFileData[],
+    files: ReviewUploadFile[],
     actor: Actor,
   ): Promise<ClientReviewResponseDto> {
-    if (files.length > REVIEW_ATTACHMENTS_MAX) throw tooManyAttachments();
-    const stored = await this.storeAll(files);
+    const stored = this.received(files);
     await this.dataSource
       .transaction(async (manager) => {
         const repository = manager.getRepository(ClientReview);
@@ -231,12 +248,6 @@ export class ClientReviewsService {
         if (removed.length !== removeIds.size) {
           throw new NotFoundException('Attachment not found');
         }
-        if (
-          active.length - removed.length + stored.length >
-          REVIEW_ATTACHMENTS_MAX
-        ) {
-          throw tooManyAttachments();
-        }
 
         const before = { ...review };
         if (dto.reviewType !== undefined) review.reviewType = dto.reviewType;
@@ -246,6 +257,15 @@ export class ClientReviewsService {
         if (dto.isPublished !== undefined) {
           review.isPublished = dto.isPublished;
         }
+
+        const kept = active.filter((a) => !removeIds.has(a.id));
+        checkReview(
+          review.reviewType,
+          review.content,
+          kept.length + stored.length,
+          kept.filter((a) => isVideoMime(a.mimeType)).length +
+            stored.filter((file) => isVideoMime(file.type.mimeType)).length,
+        );
 
         const changes = diffValues(before, review, REVIEW_AUDIT_FIELDS);
         const filesChanged = removed.length > 0 || stored.length > 0;
@@ -393,31 +413,14 @@ export class ClientReviewsService {
     }
   }
 
-  /**
-   * Checks every file first (nothing is written when one is refused), then
-   * writes each under a fresh key before the transaction that records them,
-   * so a failed transaction can discard exactly these files.
-   */
-  private async storeAll(files: UploadedFileData[]): Promise<StoredUpload[]> {
-    // Size: the upload interceptor already answered 413 above MAX_UPLOAD_BYTES.
-    const checked = files.map((upload) => checkUpload(upload));
-    const stored: StoredUpload[] = [];
-    try {
-      for (const { file, type } of checked) {
-        const key = `${REVIEW_STORAGE_PREFIX}${randomUUID()}.${type.extension}`;
-        await this.storage.put(key, file.buffer);
-        stored.push({
-          key,
-          type,
-          fileName: cleanAttachmentName(file.originalname, type.extension),
-          sizeBytes: file.size,
-        });
-      }
-    } catch (error) {
-      await this.discardAll(stored);
-      throw error;
-    }
-    return stored;
+  // The request's files, already checked and stored by ReviewUploadStorage.
+  private received(files: ReviewUploadFile[]): StoredUpload[] {
+    return files.map((file) => ({
+      key: file.key,
+      type: file.type,
+      fileName: cleanAttachmentName(file.originalname, file.type.extension),
+      sizeBytes: file.size,
+    }));
   }
 
   private async discardAll(stored: StoredUpload[]): Promise<void> {

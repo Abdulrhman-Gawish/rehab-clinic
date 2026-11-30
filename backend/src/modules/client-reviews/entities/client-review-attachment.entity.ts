@@ -11,11 +11,16 @@ import {
 import { User } from '../../users/entities/user.entity.js';
 import { ClientReview } from './client-review.entity.js';
 
-// A picture or PDF of a client review. The file lives in FileStorage under
-// file_key and is only streamed to the OWNER. deleted_at removes it from the
-// review (the row and the file stay).
+// A picture, PDF or video of a client review. The file lives in FileStorage
+// under file_key and is only streamed to the OWNER. deleted_at removes it
+// from the review (the row and the file stay). A review has at most one
+// active video.
 @Entity('client_review_attachments')
 @Index('idx_client_review_attachments_review', ['reviewId'])
+@Index('uq_client_review_attachments_video', ['reviewId'], {
+  unique: true,
+  where: `"deleted_at" IS NULL AND "mime_type" LIKE 'video/%'`,
+})
 @Check('chk_client_review_attachments_size_positive', '"size_bytes" > 0')
 export class ClientReviewAttachment {
   @PrimaryGeneratedColumn('uuid')

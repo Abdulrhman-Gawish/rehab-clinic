@@ -97,3 +97,58 @@
 
 .review-publish { display: grid; gap: var(--space-1); }
 .review-form__actions { display: grid; gap: var(--space-2); }
+
+/* ---------- video (view dialog and form) ---------- */
+
+.review-video { display: grid; gap: var(--space-2); min-width: 0; }
+.review-video__player,
+.review-video__poster {
+  display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 60vh;
+  border-radius: var(--radius-lg); background: var(--color-neutral-900);
+}
+/* A saved video loads only when asked (it can be 200 MB): a dark frame with a play button and the progress. */
+.review-video__poster {
+  display: grid; place-items: center; align-content: center; gap: var(--space-3); padding: var(--space-4);
+  border: 0; cursor: pointer; color: var(--color-white); font: inherit; text-align: center;
+}
+.review-video__poster:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.review-video__poster:disabled { cursor: progress; }
+.review-video__play {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+  background: var(--color-primary); color: var(--color-on-primary);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.review-video__poster:not(:disabled):hover .review-video__play { transform: scale(1.06); }
+/* The triangle never mirrors, so its optical centring is physical too. */
+.review-video__play .icon { --icon-size: 28px; translate: 2px 0; }
+.review-video__title { font-weight: var(--font-weight-semibold); }
+.review-video__progress { width: min(280px, 80%); background: rgb(255 255 255 / 0.2); }
+.review-video__meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2);
+  font-size: var(--text-body-sm); color: var(--color-text-secondary);
+}
+.review-video__meta > .icon { --icon-size: 16px; color: var(--color-text-muted); }
+.review-video__name { min-width: 0; font-weight: var(--font-weight-semibold); color: var(--color-text); overflow-wrap: anywhere; }
+.review-video__size { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.review-video__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-inline-start: auto; }
+.review-video__unplayable { margin: 0; }
+
+/* The video field's file input sits before its drop area (also used by "Replace"); the area shows its focus. */
+.review-video__input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.review-video__input:focus-visible + .review-drop { outline: var(--focus-ring); outline-offset: 2px; }
+.review-drop--video { min-height: 180px; }
+@media (min-width: 640px) { .review-drop--video { min-height: 220px; } }
+.review-drop.is-invalid { border-color: var(--color-error-border); }
+.review-type-note { margin-block-start: var(--space-3); }
+
+/* Four review types: two per row on narrow phones. */
+@media (max-width: 479px) { .review-types .segmented__item { flex: 1 1 calc(50% - 4px); } }
+
+/* Upload progress above the save button (large videos take a while). */
+.review-upload { display: grid; gap: var(--space-2); }
+.review-upload__head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3);
+  font-size: var(--text-body-sm); font-weight: var(--font-weight-semibold);
+}
+.review-upload__bytes { color: var(--color-text-muted); font-weight: var(--font-weight-regular); font-variant-numeric: tabular-nums; }
+.review-upload .progress { height: 8px; }

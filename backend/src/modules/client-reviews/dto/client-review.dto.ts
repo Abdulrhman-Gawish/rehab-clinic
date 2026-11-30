@@ -14,8 +14,9 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   MaxLength,
+  ValidateBy,
+  ValidateIf,
 } from 'class-validator';
 import {
   OptionalNotNull,
@@ -58,6 +59,21 @@ const KeywordsField = () =>
     ArrayUnique(caseInsensitive),
   );
 
+// The text of a review: required, except on a VIDEO review (the PATCH rule
+// is checked by the service against the review as it will be saved).
+const NotEmptyUnlessVideo = () =>
+  ValidateBy({
+    name: 'isNotEmpty',
+    validator: {
+      validate: (value: unknown, args) =>
+        (args?.object as { reviewType?: unknown } | undefined)?.reviewType ===
+          ClientReviewType.VIDEO ||
+        (typeof value === 'string' && value !== ''),
+      defaultMessage: () =>
+        '$property should not be empty unless reviewType is VIDEO',
+    },
+  });
+
 // ---------- Inputs ----------
 
 // Multipart form fields; the files are the repeated `attachments` field.
@@ -69,11 +85,20 @@ export class CreateClientReviewDto {
   @PersonNameField()
   clientName: string;
 
-  @ApiProperty({ maxLength: REVIEW_CONTENT_MAX })
+  // A video speaks for itself: its text is optional (a caption or summary).
+  @ApiPropertyOptional({
+    maxLength: REVIEW_CONTENT_MAX,
+    description: 'Required unless reviewType is VIDEO',
+  })
+  @ValidateIf(
+    (dto: CreateClientReviewDto) =>
+      dto.reviewType !== ClientReviewType.VIDEO || dto.content !== undefined,
+  )
   @Trim()
   @IsString()
-  @Length(1, REVIEW_CONTENT_MAX)
-  content: string;
+  @MaxLength(REVIEW_CONTENT_MAX)
+  @NotEmptyUnlessVideo()
+  content?: string;
 
   @KeywordsField()
   keywords?: string[];
@@ -99,11 +124,15 @@ export class UpdateClientReviewDto {
   @PersonNameField({ required: false })
   clientName?: string;
 
-  @ApiPropertyOptional({ maxLength: REVIEW_CONTENT_MAX })
+  @ApiPropertyOptional({
+    maxLength: REVIEW_CONTENT_MAX,
+    description:
+      'Empty only on a VIDEO review (also after a reviewType change in this request)',
+  })
   @OptionalNotNull()
   @Trim()
   @IsString()
-  @Length(1, REVIEW_CONTENT_MAX)
+  @MaxLength(REVIEW_CONTENT_MAX)
   content?: string;
 
   @KeywordsField()
@@ -157,7 +186,8 @@ export class ListClientReviewsQueryDto extends PaginationQueryDto {
 
 // ---------- Outputs ----------
 
-// The file itself: GET /client-reviews/:id/attachments/:attachmentId.
+// The file itself: GET /client-reviews/:id/attachments/:attachmentId. The
+// video of a VIDEO review is one of them (mimeType video/...).
 export class ClientReviewAttachmentDto {
   @ApiProperty({ format: 'uuid' })
   id: string;

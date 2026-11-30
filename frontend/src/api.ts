@@ -50,7 +50,52 @@ export class ApiError extends Error {
   constructor(public status: number, public body: any) { super(body?.message ?? `HTTP ${status}`); }
 }
 
-interface Opts { blob?: boolean; noAuth?: boolean }
+/** Bytes moved so far and the total (0 when unknown). */
+export type Progress = (loaded: number, total: number) => void;
+interface Opts {
+  blob?: boolean; noAuth?: boolean;
+  /** Large files: report the upload (request body) or the download as it goes. */
+  onUploadProgress?: Progress; onDownloadProgress?: Progress;
+  /** Aborting rejects with a DOMException named "AbortError" (see isAbort) and shows no error. */
+  signal?: AbortSignal;
+}
+
+export const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+
+const NULL_BODY_STATUSES = [101, 204, 205, 304];
+
+/**
+ * fetch() has no upload progress, so requests that report progress go through XMLHttpRequest. The answer is wrapped in
+ * a real Response, so the rest of api() (refresh on 401, errors) treats both the same.
+ */
+function sendWithProgress(method: string, url: string, headers: Record<string, string>, body: FormData | string | undefined, opts: Opts): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    if (opts.signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.responseType = 'blob';
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    const { onUploadProgress, onDownloadProgress } = opts;
+    if (onUploadProgress) xhr.upload.onprogress = (e) => onUploadProgress(e.loaded, e.lengthComputable ? e.total : 0);
+    if (onDownloadProgress) xhr.onprogress = (e) => onDownloadProgress(e.loaded, e.lengthComputable ? e.total : 0);
+    const abort = () => xhr.abort();
+    opts.signal?.addEventListener('abort', abort, { once: true });
+    const settle = () => opts.signal?.removeEventListener('abort', abort);
+    xhr.onload = () => {
+      settle();
+      const responseHeaders = new Headers();
+      for (const line of xhr.getAllResponseHeaders().trim().split(/[\r\n]+/)) {
+        const at = line.indexOf(':');
+        if (at > 0) responseHeaders.append(line.slice(0, at).trim(), line.slice(at + 1).trim());
+      }
+      const content = NULL_BODY_STATUSES.includes(xhr.status) ? null : (xhr.response as Blob);
+      resolve(new Response(content, { status: xhr.status, statusText: xhr.statusText, headers: responseHeaders }));
+    };
+    xhr.onerror = () => { settle(); reject(new TypeError('Failed to fetch')); };
+    xhr.onabort = () => { settle(); reject(new DOMException('Aborted', 'AbortError')); };
+    xhr.send(body ?? null);
+  });
+}
 
 const CSRF = { 'X-Requested-With': 'XMLHttpRequest' };
 
@@ -86,10 +131,11 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
   const send = () => {
     const headers: Record<string, string> = { ...CSRF };
     sentAfter = refreshes;
-    let payload: BodyInit | undefined;
+    let payload: FormData | string | undefined;
     if (body instanceof FormData) payload = body;
     else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
-    return fetch(API + path, { method, headers, body: payload });
+    if (opts.onUploadProgress || opts.onDownloadProgress) return sendWithProgress(method, API + path, headers, payload, opts);
+    return fetch(API + path, { method, headers, body: payload, signal: opts.signal });
   };
   let res = await send();
   if (res.status === 401 && !opts.noAuth && getSession()) {
@@ -109,8 +155,8 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
 }
 
 export const get = <T = any>(path: string, opts?: Opts) => api<T>('GET', path, undefined, opts);
-export const post = <T = any>(path: string, body?: unknown) => api<T>('POST', path, body ?? {});
-export const patch = <T = any>(path: string, body?: unknown) => api<T>('PATCH', path, body ?? {});
+export const post = <T = any>(path: string, body?: unknown, opts?: Opts) => api<T>('POST', path, body ?? {}, opts);
+export const patch = <T = any>(path: string, body?: unknown, opts?: Opts) => api<T>('PATCH', path, body ?? {}, opts);
 export const put = <T = any>(path: string, body?: unknown) => api<T>('PUT', path, body ?? {});
 export const del = <T = any>(path: string, body?: unknown) => api<T>('DELETE', path, body);
 
@@ -135,7 +181,7 @@ export async function act(fn: () => Promise<unknown>, success?: string): Promise
     if (success) notify(success);
     return true;
   } catch (e) {
-    if (!(e instanceof ApiError)) showError({ status: 0, message: String(e) });
+    if (!(e instanceof ApiError) && !isAbort(e)) showError({ status: 0, message: String(e) });
     return false;
   }
 }
