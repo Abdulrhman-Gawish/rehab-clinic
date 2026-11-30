@@ -5,6 +5,7 @@ import { UserRole } from '../src/common/enums/user-role.enum.js';
 import { FileStorage } from '../src/common/storage/file-storage.service.js';
 import { findOrphans } from '../src/common/storage/orphan-sweep.js';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity.js';
+import { REVIEW_VIDEO_MAX_BYTES } from '../src/modules/client-reviews/client-reviews.constants.js';
 import { ClientReviewAttachment } from '../src/modules/client-reviews/entities/client-review-attachment.entity.js';
 import { ClientReview } from '../src/modules/client-reviews/entities/client-review.entity.js';
 import { User } from '../src/modules/users/entities/user.entity.js';
@@ -39,6 +40,25 @@ const JPG = Buffer.concat([
 ]);
 const PDF = Buffer.from('%PDF-1.4\na thank-you letter', 'ascii');
 const GIF = Buffer.from('GIF89a not accepted', 'ascii');
+// Videos: an ISO media "ftyp" box (MP4, QuickTime) or an EBML header with the
+// WebM doc type. What follows the signature doesn't matter to the checks.
+const ftyp = (brand: string) =>
+  Buffer.concat([
+    Buffer.from([0, 0, 0, 0x18]),
+    Buffer.from(`ftyp${brand}`, 'latin1'),
+    Buffer.from([0, 0, 2, 0]),
+    Buffer.from('isomiso2 fake video frames', 'latin1'),
+  ]);
+const MP4 = ftyp('isom');
+const MOV = ftyp('qt  ');
+const ebml = (docType: string) =>
+  Buffer.concat([
+    Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01]),
+    Buffer.from([0x42, 0x82, 0x80 | docType.length]),
+    Buffer.from(`${docType} fake video frames`, 'latin1'),
+  ]);
+const WEBM = ebml('webm');
+const MKV = ebml('matroska');
 
 const REVIEW = {
   reviewType: 'IMAGE',
@@ -255,7 +275,7 @@ describe('Client reviews (e2e)', () => {
         field,
       );
     };
-    await bad({ reviewType: 'VIDEO' }, 'reviewType');
+    await bad({ reviewType: 'AUDIO' }, 'reviewType');
     await bad({ clientName: 'x' }, 'clientName');
     await bad({ content: '   ' }, 'content');
     await bad({ content: 'a'.repeat(5001) }, 'content');
@@ -376,6 +396,222 @@ describe('Client reviews (e2e)', () => {
       .expect(200);
   });
 
+  // ---------- videos ----------
+
+  it('video: a VIDEO review has one MP4, MOV or WEBM video and optional text; pictures can go beside it', async () => {
+    const res = await multipart(
+      request(server).post(api('/client-reviews')).set(as(owner)),
+      { reviewType: 'VIDEO', clientName: 'سارة محمود' },
+      [
+        [MP4, 'شهادة سارة.mp4'],
+        [PNG, 'before.png'],
+      ],
+    ).expect(201);
+    expect(res.body).toMatchObject({
+      reviewType: 'VIDEO',
+      content: '',
+      attachmentCount: 2,
+      attachments: [
+        {
+          fileName: 'شهادة سارة.mp4',
+          mimeType: 'video/mp4',
+          sizeBytes: MP4.length,
+        },
+        { fileName: 'before.png', mimeType: 'image/png' },
+      ],
+    });
+    const [video] = res.body.attachments as { id: string }[];
+    const file = await download(res.body.id, video.id).expect(200);
+    expect(file.headers['content-type']).toBe('video/mp4');
+    expect(Buffer.compare(file.body as Buffer, MP4)).toBe(0);
+    const row = await ctx.dataSource
+      .getRepository(ClientReviewAttachment)
+      .findOneByOrFail({ id: video.id });
+    expect(row.fileKey).toMatch(/^client-reviews\/[0-9a-f-]{36}\.mp4$/);
+
+    // MOV (iPhone) and WEBM; with text too. Videos may be larger than 5 MB.
+    const big = Buffer.concat([MOV, Buffer.alloc(6 * 1024 * 1024)]);
+    for (const [buffer, name, mimeType] of [
+      [big, 'IMG_0420.MOV', 'video/quicktime'],
+      [WEBM, 'clip.webm', 'video/webm'],
+    ] as const) {
+      const r = await create({ reviewType: 'VIDEO' }, [[buffer, name]]).expect(
+        201,
+      );
+      expect(r.body.content).toBe(REVIEW.content);
+      expect(r.body.attachments[0]).toMatchObject({
+        mimeType,
+        sizeBytes: buffer.length,
+      });
+    }
+
+    const filtered = await list('?reviewType=VIDEO').expect(200);
+    expect(filtered.body.meta.total).toBe(3);
+  });
+
+  it('video: the type, the text and the video agree (400); a refused request stores nothing', async () => {
+    const before = await storedFiles();
+    const rule = async (
+      req: request.Test,
+      field: string,
+      constraint: string,
+    ) => {
+      const res = await req.expect(400);
+      expect(res.body.details).toEqual([
+        expect.objectContaining({ field, constraints: [constraint] }),
+      ]);
+    };
+    // A VIDEO review needs its video; the other types take none.
+    await rule(
+      create({ reviewType: 'VIDEO', content: '' }, [[PNG, 'p.png']]),
+      'attachments',
+      'videoRequired',
+    );
+    await rule(
+      create({ reviewType: 'TEXT' }, [[MP4, 'clip.mp4']]),
+      'attachments',
+      'videoNotAllowed',
+    );
+    // One video per review.
+    await rule(
+      create({ reviewType: 'VIDEO' }, [
+        [PNG, 'p.png'],
+        [MP4, 'a.mp4'],
+        [WEBM, 'b.webm'],
+      ]),
+      'attachments',
+      'videoMaxCount',
+    );
+    // Only a VIDEO review may have no text.
+    await rule(
+      create({ reviewType: 'GALLERY', content: ' ' }, [[PNG, 'p.png']]),
+      'content',
+      'isNotEmpty',
+    );
+    expect(await ctx.dataSource.getRepository(ClientReview).count()).toBe(0);
+    expect(await storedFiles()).toBe(before);
+  });
+
+  it('video: editing keeps exactly one video on a VIDEO review (replace, retype, clear the text)', async () => {
+    const review = await created({ reviewType: 'VIDEO', content: '' }, [
+      [MP4, 'first.mp4'],
+    ]);
+    const [first] = review.attachments;
+    const before = await storedFiles();
+    const refused = (constraint: string) => (res: request.Response) =>
+      expect(res.body.details[0].constraints).toEqual([constraint]);
+
+    await update(review.id, {}, [[WEBM, 'second.webm']])
+      .expect(400)
+      .expect(refused('videoMaxCount'));
+    await update(review.id, { removeAttachmentIds: first.id })
+      .expect(400)
+      .expect(refused('videoRequired'));
+    // Another type while the video is still there, or without text.
+    await update(review.id, { reviewType: 'TEXT', content: 'نص' })
+      .expect(400)
+      .expect(refused('videoNotAllowed'));
+    await update(review.id, {
+      reviewType: 'TEXT',
+      removeAttachmentIds: first.id,
+    })
+      .expect(400)
+      .expect(({ body }) =>
+        expect(body.details[0]).toMatchObject({
+          field: 'content',
+          constraints: ['isNotEmpty'],
+        }),
+      );
+    expect(await storedFiles()).toBe(before);
+
+    // Replacing the video in one request.
+    const replaced = await update(
+      review.id,
+      { removeAttachmentIds: first.id },
+      [[WEBM, 'second.webm']],
+    ).expect(200);
+    expect(
+      replaced.body.attachments.map((a: { fileName: string }) => a.fileName),
+    ).toEqual(['second.webm']);
+    await download(review.id, first.id).expect(404);
+
+    // A text, then back to no text.
+    await update(review.id, { content: 'شكرا' })
+      .expect(200)
+      .expect(({ body }) => expect(body.content).toBe('شكرا'));
+    await update(review.id, { content: '' })
+      .expect(200)
+      .expect(({ body }) => expect(body.content).toBe(''));
+
+    // Retyped to TEXT: the video goes and a text is needed.
+    await update(review.id, {
+      reviewType: 'TEXT',
+      content: 'رأي مكتوب',
+      removeAttachmentIds: replaced.body.attachments[0].id,
+    })
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({ reviewType: 'TEXT', attachmentCount: 0 }),
+      );
+    // A text review can't lose its text.
+    await update(review.id, { content: '  ' })
+      .expect(400)
+      .expect(refused('isNotEmpty'));
+  });
+
+  it('video: checked by content (422 UNSUPPORTED_VIDEO_TYPE), 200 MB each (413 VIDEO_TOO_LARGE); nothing kept', async () => {
+    const before = await storedFiles();
+    for (const file of [
+      [Buffer.from('not a video at all'), 'clip.mp4'],
+      [MKV, 'clip.mkv'],
+      [MOV, 'renamed.mp4'],
+      [ftyp('heic'), 'photo.mov'],
+    ] as Upload[]) {
+      // The file before the refused one was already written: removed too.
+      const res = await create({ reviewType: 'VIDEO' }, [
+        [PNG, 'ok.png'],
+        file,
+      ]).expect(422);
+      expect(res.body.code).toBe('UNSUPPORTED_VIDEO_TYPE');
+    }
+    // A file that doesn't claim to be a video keeps the usual code.
+    const notVideo = await create({}, [[MP4, 'clip.png']]).expect(422);
+    expect(notVideo.body.code).toBe('UNSUPPORTED_FILE_TYPE');
+
+    const tooBig = Buffer.concat([
+      MP4,
+      Buffer.alloc(REVIEW_VIDEO_MAX_BYTES + 1 - MP4.length),
+    ]);
+    const res = await create({ reviewType: 'VIDEO' }, [
+      [PNG, 'ok.png'],
+      [tooBig, 'long.mp4'],
+    ]).expect(413);
+    expect(res.body.code).toBe('VIDEO_TOO_LARGE');
+
+    expect(await ctx.dataSource.getRepository(ClientReview).count()).toBe(0);
+    expect(await storedFiles()).toBe(before);
+  });
+
+  it('video: the database allows one active video per review, and text only missing on a VIDEO review', async () => {
+    const review = await created({ reviewType: 'VIDEO', content: '' }, [
+      [MP4, 'a.mp4'],
+    ]);
+    await expect(
+      ctx.dataSource.query(
+        `INSERT INTO client_review_attachments
+           (review_id, file_name, file_key, mime_type, size_bytes, uploaded_by)
+         VALUES ($1, 'b.webm', 'client-reviews/b.webm', 'video/webm', 1, $2)`,
+        [review.id, owner.id],
+      ),
+    ).rejects.toThrow(/uq_client_review_attachments_video/);
+    await expect(
+      ctx.dataSource.query(
+        `UPDATE client_reviews SET review_type = 'TEXT' WHERE id = $1`,
+        [review.id],
+      ),
+    ).rejects.toThrow(/chk_client_reviews_content/);
+  });
+
   // ---------- list ----------
 
   it('list: server-side pages, newest first, without repeats', async () => {
@@ -448,7 +684,7 @@ describe('Client reviews (e2e)', () => {
     expect(
       await ids(`?reviewType=GALLERY&search=${encodeURIComponent('تاهيل')}`),
     ).toEqual([third.id]);
-    await list('?reviewType=VIDEO').expect(400);
+    await list('?reviewType=AUDIO').expect(400);
 
     await update(ahmed.id, { removeAttachmentIds: ahmed.attachments[0].id });
     const rows = (await list(`?search=${encodeURIComponent('أحمد')}`)).body

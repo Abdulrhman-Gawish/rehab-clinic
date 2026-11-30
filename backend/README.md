@@ -108,7 +108,7 @@ All variables are validated at startup; the app refuses to start on invalid conf
 | `RECEPTIONIST_MAX_DISCOUNT_PERCENT` | `100` | Highest effective discount (% of the subtotal) a RECEPTIONIST may give; OWNER has no limit. `100` means no cap, which is intended for now (the clinic didn't ask for one); the owner can lower it later |
 | `BILLING_OVERDUE_DAYS` | `7` | Invoices with a balance issued more than N days ago appear in `GET /billing/attention` |
 | `CLINIC_NAME` / `CLINIC_PHONE` | `Rehab Clinic` / *(empty)* | Printed on receipts |
-| `STORAGE_LOCAL_PATH` | `./storage` | Root folder of the local-disk file storage (expense receipts, patient attachments, blog covers). Never served statically: files are streamed by endpoints (blog covers by a public one) |
+| `STORAGE_LOCAL_PATH` | `./storage` | Root folder of the local-disk file storage (expense receipts, patient attachments, blog covers, client review pictures and videos). Never served statically: files are streamed by endpoints (blog covers by a public one) |
 | `SEED_OWNER_NAME` / `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` | — | First OWNER created by `npm run seed` (and by the Docker backend on start) only while the database has no OWNER; not read after that. The email needs a real top-level domain (`.local` is rejected) |
 | `QUICK_LOGIN`, `API_PROXY_TARGET`, `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` | `true`, `http://localhost:3000`, — | Not read by the API: the frontend dev server (quick-login button, where `/api` goes) and pgAdmin of `docker-compose.dev.yml`. Every variable of every `.env` file: [docs/DOCKER.md](../docs/DOCKER.md), section 6.1 |
 
@@ -269,7 +269,9 @@ Business errors also carry a stable machine-readable `code`:
 | `NOTE_NOT_SIGNED` | 422 | An addendum on a draft |
 | `NOTE_NOT_VISIBLE` | 404 | The visit's note is another doctor's draft |
 | `ATTACHMENT_VISIT_MISMATCH` | 422 | The attachment's `visitId` belongs to another patient |
-| `UNSUPPORTED_FILE_TYPE` | 422 | The upload's content isn't JPG/PNG/WEBP/PDF (blog covers: JPG/PNG/WEBP only), or doesn't match its extension (files over 5 MB get 413) |
+| `UNSUPPORTED_FILE_TYPE` | 422 | The upload's content isn't JPG/PNG/WEBP/PDF (blog covers: JPG/PNG/WEBP only; client reviews also take MP4/MOV/WEBM videos), or doesn't match its extension (files over 5 MB get 413) |
+| `UNSUPPORTED_VIDEO_TYPE` | 422 | Client reviews: a file sent as a video (its name or type says so) isn't a real MP4, MOV or WEBM video, or doesn't match its extension |
+| `VIDEO_TOO_LARGE` | 413 | Client reviews: a video above 200 MB |
 | `BACKDATE_LIMIT_EXCEEDED` | 422 | A RECEPTIONIST tried to book (or reschedule) more than `BACKDATE_MAX_DAYS` local days in the past |
 | `OFFER_EXCEEDS_PRICE` | 422 | A FIXED package offer above the package price |
 | `PACKAGE_INACTIVE` | 422 | Selling a deactivated package (or one whose service is inactive) |
@@ -688,13 +690,19 @@ A DRAFT note is visible to **its author** and, read-only, to the **OWNER** (revi
 - `GET /patients/:id/clinical-history?page=&limit=` returns `{ medicalInfo, notes, attachments }`.
   - `notes` holds the patient's **SIGNED** notes from every doctor, newest visit first, paginated. Each has the doctor's name, visit date, service, `type`, every field, `status`, addenda and the visit's attachments. For the **OWNER** it also holds the DRAFT notes (read-only).
   - `attachments` lists all of the patient's attachments, newest first; each has its `visitId`.
-- `GET /patients/:id/clinical-notes?page=&limit=` returns the same `notes` page on its own (`{ items, meta }`), with the
+- `GET /patients/:id/clinical-notes?page=&limit=&type=` returns the same `notes` page on its own (`{ items, meta }`), with the
   same visibility rules. The patient page pages through notes and attachments separately with it and the attachments list.
+- **Visit type filter**: `type` (repeat it or comma-separate: `EXAMINATION`, `FOLLOW_UP`, `SESSION`, or `NONE` = type
+  not set) keeps the notes, or the attachments, of visits of those types. A visit's type is its appointment's, or a
+  walk-in's own, as it is now (a change at reception moves its records). An attachment not linked to a visit matches no
+  type. `GET /patients/:id/clinical-type-counts` returns `{ notes, attachments, unlinkedAttachments }`, each of the
+  first two `{ EXAMINATION, FOLLOW_UP, SESSION, NONE }`: what those lists hold per type for the caller (doctors count
+  SIGNED notes only). Same read rule as the lists.
 
 **Attachments** (`patient_attachments`):
 - `POST /patients/:id/attachments` (multipart: `file`, `title`, optional `visitId` of one of the patient's visits) is allowed for doctors with access and the OWNER.
 - Files follow the same rules as expense receipts: JPG, PNG, WEBP or PDF, at most 5 MB (413), and the type is checked by magic bytes (`UNSUPPORTED_FILE_TYPE`). They are stored by `FileStorage` and never served publicly. A failed transaction removes the uploaded file (see "File storage and failed transactions" under `expenses`).
-- `GET /patients/:id/attachments?page=&limit=&visitId=` lists them, newest first, paginated (`{ items, meta }`); with `visitId`, only those linked to that visit (an examination note's attachments). `GET /attachments/:id/file` streams one. Both follow the read rule above.
+- `GET /patients/:id/attachments?page=&limit=&visitId=&type=` lists them, newest first, paginated (`{ items, meta }`); with `visitId`, only those linked to that visit (an examination note's attachments); with `type`, see the visit type filter above. Each attachment has `visitId` and `visitType` (the linked visit's type; null when not linked or not set). `GET /attachments/:id/file` streams one. Both follow the read rule above.
 
 Every write is audited in the same transaction (`CLINICAL_NOTE_*`, `PATIENT_MEDICAL_INFO_UPDATED`, `PATIENT_ATTACHMENT_UPLOADED`).
 
@@ -914,8 +922,9 @@ Every route has `@Auth(OWNER)` on the controller, attachment files included: REC
 token 401 (patients never log in). Guards run before the upload interceptor, so a refused upload never reaches memory
 or disk.
 
-- `POST /client-reviews` (multipart): `reviewType` (`TEXT`, `IMAGE` or `GALLERY`, Postgres enum `client_review_type`),
-  `clientName` (2-120, trimmed and collapsed), `content` (1-5000, trimmed), `keywords` (repeat the field; 0-20, each at
+- `POST /client-reviews` (multipart): `reviewType` (`TEXT`, `IMAGE`, `GALLERY` or `VIDEO`, Postgres enum
+  `client_review_type`), `clientName` (2-120, trimmed and collapsed), `content` (1-5000, trimmed; optional and may be
+  empty only on a `VIDEO` review, also a CHECK), `keywords` (repeat the field; 0-20, each at
   most 50 characters, unique ignoring case; one empty `keywords` field means none), `isPublished` (default `false`) and
   the files in the repeated `attachments` field. Returns the review with `attachments` (oldest first) and
   `createdBy: { id, name }`.
@@ -931,10 +940,21 @@ or disk.
   own `deleted_at`. Rows and files stay (business data is never hard deleted).
 
 **Rules:**
-- Attachments follow the shared upload rule: JPG, PNG, WEBP or PDF checked by magic bytes (422
-  `UNSUPPORTED_FILE_TYPE`), at most 5 MB each (413), at most 10 per request (400) and **10 active per review** (400 on
-  `attachments`). Every file of a request is checked before any is written; they are stored under
-  `client-reviews/<uuid>.<ext>` before the transaction and discarded if it fails. The displayed `fileName` is cleaned
+- Attachments: JPG, PNG, WEBP or PDF checked by magic bytes (422 `UNSUPPORTED_FILE_TYPE`), at most 5 MB each (413),
+  at most 10 per request (400) and **10 active per review**, the video included (400 on `attachments`).
+- **Video reviews**: a `VIDEO` review has exactly **one** video, MP4 (`video/mp4`), MOV (`video/quicktime`) or WEBM
+  (`video/webm`), recognised by its ftyp brand or WebM header (422 `UNSUPPORTED_VIDEO_TYPE` when a file sent as a video
+  isn't one), at most **200 MB** (413 `VIDEO_TOO_LARGE`). The other types take no video. Each rule is a 400 on
+  `attachments` with its constraint: `videoRequired`, `videoNotAllowed`, `videoMaxCount` (a partial unique index also
+  allows one active video per review). A PATCH is checked against the review as it will be saved, so a video is
+  replaced by sending the new one and `removeAttachmentIds` with the old one, and a `VIDEO` review becomes another
+  type only without its video and with a text. The video is one of `attachments` (its `mimeType` starts with
+  `video/`).
+- Uploads stream to disk (the module's `ReviewUploadStorage` multer engine), never into memory: each file's first bytes
+  decide its type and limit, a refused file stops the request at once, and the files already written for it are
+  removed. Files are stored under `client-reviews/<uuid>.<ext>` before the transaction and discarded if anything
+  fails. The frontend's nginx accepts request bodies of up to 260 MB on `/api/v1/client-reviews` only (10 MB
+  elsewhere). The displayed `fileName` is cleaned
   (last path segment, no control or bidi characters, at most 200 characters) and never used as a path. `created_at` is
   `clock_timestamp()`, so the files of one request keep their upload order.
 - `isPublished` only marks the reviews meant for the website: nothing public reads them yet.

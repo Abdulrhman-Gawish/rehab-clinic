@@ -16,9 +16,14 @@ import { ClientReviewAttachment } from './client-review-attachment.entity.js';
  * A client's review (testimonial), managed by the OWNER only. `isPublished`
  * marks the reviews meant for the website; nothing public reads them yet.
  * deleted_at removes the review for good (the row and its files stay).
+ * Only a VIDEO review may have no text ('').
  */
 @Entity('client_reviews')
 @Check('chk_client_reviews_keywords_count', 'cardinality("keywords") <= 20')
+@Check(
+  'chk_client_reviews_content',
+  `"review_type" = 'VIDEO' OR "content" <> ''`,
+)
 export class ClientReview extends BaseEntity {
   @Column({
     type: 'enum',

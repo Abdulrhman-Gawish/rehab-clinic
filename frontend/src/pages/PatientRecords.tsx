@@ -3,13 +3,13 @@
 // MedicalInfoView, NoteView and AttachmentList are also used by the visit page; AuditHistory by the referring
 // doctor page.
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { act, get, getSession, openFile, patch, qs, type Role } from '../api';
 import { CheckInDetailsFields, PatientCode, useCheckInDetails } from '../checkInDetails';
 import { ageOn } from '../patientIdentity';
 import { todayCairo } from '../time';
-import { TypeBadge, usePaged } from '../components';
-import { noteFieldsFor, otherFilledFields, showsAttachments, type NoteField } from '../noteFields';
+import { NO_TYPE, TypeBadge, TypeFilterChips, usePaged } from '../components';
+import { APPOINTMENT_TYPES, noteFieldsFor, otherFilledFields, showsAttachments, type NoteField } from '../noteFields';
 import { fmtDate, fmtDateTime, fmtMoney, fmtNumber, fmtPercent } from '../format';
 import { label, useI18n } from '../i18n';
 import {
@@ -224,30 +224,75 @@ export function Visits({ patientId }: { patientId: string }) {
   );
 }
 
+type VisitTypeCounts = Record<string, number>;
+interface ClinicalTypeCounts { notes: VisitTypeCounts; attachments: VisitTypeCounts; unlinkedAttachments: number }
+const VISIT_TYPES: readonly string[] = [...APPOINTMENT_TYPES, NO_TYPE];
+
 /**
  * Medical info, then the notes (the OWNER also gets drafts, read-only) with addenda and the attachments, each paged
- * on its own by the API.
+ * on its own by the API. The visit type filter (in the URL, ?type= repeated) narrows the notes and the attachments to
+ * visits of the chosen types; the medical info is the patient's, for every visit.
  */
 export function Clinical({ patientId }: { patientId: string }) {
   const { t } = useI18n();
-  const [info] = useLoad(() => get(`/patients/${patientId}/medical-info`), [patientId]);
-  const notes = usePaged(`/patients/${patientId}/clinical-notes`, 10);
-  const files = usePaged(`/patients/${patientId}/attachments`, 10);
-  if (!info || !notes.res || !files.res) return <Loading />;
   const tr = t.records;
+  const [params, setParams] = useSearchParams();
+  const types = params.getAll('type').filter((type) => VISIT_TYPES.includes(type));
+  const setTypes = (next: string[]) => {
+    const p = new URLSearchParams(params);
+    p.delete('type');
+    VISIT_TYPES.filter((type) => next.includes(type)).forEach((type) => p.append('type', type));
+    setParams(p, { replace: true });
+  };
+  const toggle = (type: string) => setTypes(types.includes(type) ? types.filter((x) => x !== type) : [...types, type]);
+  const filter = qs({ type: types });
+  const [info] = useLoad(() => get(`/patients/${patientId}/medical-info`), [patientId]);
+  const [counts] = useLoad(() => get<ClinicalTypeCounts>(`/patients/${patientId}/clinical-type-counts`), [patientId]);
+  const notes = usePaged(`/patients/${patientId}/clinical-notes${filter}`, 10);
+  const files = usePaged(`/patients/${patientId}/attachments${filter}`, 10);
+  if (!info || !counts || !notes.res || !files.res) return <Loading />;
+
+  const filtered = types.length > 0;
+  const typeName = (type: string) => (type === NO_TYPE ? t.apptType.notSet : label(t.enums.AppointmentType, type));
+  const chosen = types.map(typeName).join(t.common.listSep);
+  const chipCounts = Object.fromEntries(VISIT_TYPES.map((type) => [type, counts.notes[type] + counts.attachments[type]]));
+  const chipTitles = Object.fromEntries(VISIT_TYPES.map((type) => [
+    type, tr.typeCountTitle(fmtNumber(counts.notes[type]), fmtNumber(counts.attachments[type])),
+  ]));
+  const showAll = <Button variant="outline" size="sm" icon="x" onClick={() => setTypes([])}>{tr.showAllTypes}</Button>;
   return (
     <div className="stack-lg">
       <MedicalInfoView info={info} />
-      <Card title={tr.notesCount(fmtNumber(notes.res.meta.total))} icon="clipboard-check" footer={notes.pager}>
-        {notes.res.items.length === 0 ? <EmptyState compact icon="clipboard" title={tr.noNotes} /> : (
-          <div className={cx('note-list', notes.loading && 'is-busy')} aria-busy={notes.loading}>
-            {notes.res.items.map((n: any) => <NoteView key={n.id} note={n} />)}
-          </div>
-        )}
+      <Card className="clinical-filter">
+        <div className="clinical-filter__head">
+          <h3 className="clinical-filter__title" id="clinical-type-filter"><Icon name="filter" />{tr.typeFilter}</h3>
+          {filtered && <Button variant="ghost" size="sm" icon="x" onClick={() => setTypes([])}>{t.ui.clearFilters}</Button>}
+        </div>
+        <TypeFilterChips value={types} onToggle={toggle} counts={chipCounts} titles={chipTitles} label={tr.typeFilter} />
+        <p className="field__help">{tr.typeFilterHint}</p>
       </Card>
-      <Card title={tr.attachmentsCount(fmtNumber(files.res.meta.total))} icon="paperclip" footer={files.pager}>
+      <Card
+        title={tr.notesCount(fmtNumber(notes.res.meta.total))} icon="clipboard-check" footer={notes.pager}
+        description={filtered ? tr.filteredBy(chosen) : undefined}
+      >
+        {notes.res.items.length === 0
+          ? <EmptyState compact icon="clipboard" title={filtered ? tr.noNotesOfType : tr.noNotes} action={filtered ? showAll : undefined} />
+          : (
+            <div className={cx('note-list', notes.loading && 'is-busy')} aria-busy={notes.loading}>
+              {notes.res.items.map((n: any) => <NoteView key={n.id} note={n} />)}
+            </div>
+          )}
+      </Card>
+      <Card
+        title={tr.attachmentsCount(fmtNumber(files.res.meta.total))} icon="paperclip" footer={files.pager}
+        description={filtered
+          ? <>{tr.filteredBy(chosen)}{counts.unlinkedAttachments > 0 && <> · {tr.unlinkedHidden(fmtNumber(counts.unlinkedAttachments))}</>}</>
+          : undefined}
+      >
         <div className={cx(files.loading && 'is-busy')} aria-busy={files.loading}>
-          <AttachmentList attachments={files.res.items} />
+          {files.res.items.length === 0 && filtered
+            ? <EmptyState compact icon="paperclip" title={tr.noAttachmentsOfType} action={showAll} />
+            : <AttachmentList attachments={files.res.items} showType />}
         </div>
       </Card>
     </div>
@@ -267,8 +312,11 @@ export function MedicalInfoView({ info }: { info: any }) {
   );
 }
 
-/** Files of the patient; each opens in a new tab (the request needs the session cookie). */
-export function AttachmentList({ attachments }: { attachments: any[] }) {
+/**
+ * Files of the patient; each opens in a new tab (the request needs the session cookie). `showType`: a file linked to a
+ * visit shows that visit's type.
+ */
+export function AttachmentList({ attachments, showType }: { attachments: any[]; showType?: boolean }) {
   const { t } = useI18n();
   if (attachments.length === 0) return <EmptyState compact icon="paperclip" title={t.records.noAttachments} />;
   return (
@@ -277,10 +325,13 @@ export function AttachmentList({ attachments }: { attachments: any[] }) {
         <li key={a.id} className="file-row">
           <span className="file-row__icon"><Icon name={a.mimeType?.startsWith('image/') ? 'image' : 'file-text'} /></span>
           <span className="file-row__text">
-            <span className="file-row__title">{a.title}</span>
+            <span className="file-row__title-line">
+              <span className="file-row__title">{a.title}</span>
+              {showType && a.visitId && <TypeBadge type={a.visitType} />}
+            </span>
             <span className="file-row__meta">
               {t.records.attachmentMeta(a.mimeType, fmtNumber(Math.round(a.sizeBytes / 1024)), fmtDateTime(a.createdAt), a.uploadedBy.name)}
-              {a.visitId && t.records.linkedToVisit}
+              {a.visitId ? t.records.linkedToVisit : showType && t.records.notLinked}
             </span>
           </span>
           <Button size="sm" variant="ghost" icon="external-link" onClick={() => openFile(`/attachments/${a.id}/file`)}>{t.common.open}</Button>

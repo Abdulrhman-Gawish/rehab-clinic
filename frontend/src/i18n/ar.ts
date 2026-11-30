@@ -183,6 +183,8 @@ export const ar: Messages = {
       CATEGORY_NAME_TAKEN: 'يوجد تصنيف بهذا الاسم بالفعل.',
       CATEGORY_RESERVED: 'هذا التصنيف يسجّل فيه النظام فقط (دفعات عمولات الأطباء).',
       UNSUPPORTED_FILE_TYPE: 'يُقبل فقط ملفات JPG أو PNG أو WEBP أو PDF.',
+      UNSUPPORTED_VIDEO_TYPE: 'يُقبل فقط فيديو بصيغة MP4 أو MOV أو WebM.',
+      VIDEO_TOO_LARGE: 'حجم الفيديو كبير جدًا (200 ميجابايت كحد أقصى).',
       NOTE_NOT_ALLOWED: 'لا يمكن كتابة ملاحظة إلا لزيارة فعّالة.',
       NOTE_SIGNED: 'هذه الملاحظة موقّعة بالفعل؛ احفظ التعديلات بدلًا من ذلك.',
       NOTE_FIELDS_NOT_IN_TYPE: 'تغيّر نوع الموعد، فأصبحت الملاحظة تعرض حقولًا أخرى. راجعها ثم احفظ مرة أخرى.',
@@ -339,7 +341,7 @@ export const ar: Messages = {
     PatientSource: { ONLINE: 'عبر الإنترنت', RECEPTION: 'الاستقبال' },
     Gender: { MALE: 'ذكر', FEMALE: 'أنثى' },
     UserRole: { OWNER: 'المالك', DOCTOR: 'طبيب', RECEPTIONIST: 'موظف استقبال' },
-    ClientReviewType: { TEXT: 'نص', IMAGE: 'صورة', GALLERY: 'معرض صور' },
+    ClientReviewType: { TEXT: 'نص', IMAGE: 'صورة', GALLERY: 'معرض صور', VIDEO: 'فيديو' },
     AcquisitionChannel: {
       FACEBOOK: 'فيسبوك', INSTAGRAM: 'إنستجرام', OTHER_SOCIAL_MEDIA: 'وسائل تواصل أخرى', GOOGLE: 'بحث جوجل / الخرائط',
       GOOGLE_ADS: 'إعلانات جوجل', ADVERTISEMENT: 'إعلان (مطبوع، لافتات، راديو)', FRIENDS_FAMILY: 'الأصدقاء والعائلة',

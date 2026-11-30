@@ -1,7 +1,9 @@
-import { createReadStream } from 'node:fs';
+import { once } from 'node:events';
+import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../config/env.validation.js';
@@ -46,6 +48,30 @@ export class FileStorage {
       await writeFile(path, data, { flag: 'wx' });
     } catch (error) {
       // EEXIST: the file belongs to someone else; leave it alone.
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        await rm(path, { force: true }).catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Streams `source` into a new file (large uploads never sit in memory).
+   * Same rules as `put`: never overwrites, and a failed or aborted write
+   * (the source throwing included) removes what it left behind.
+   */
+  async putStream(
+    key: string,
+    source: AsyncIterable<Buffer> | Readable,
+  ): Promise<void> {
+    const path = this.pathFor(key);
+    await mkdir(dirname(path), { recursive: true });
+    const file = createWriteStream(path, { flags: 'wx' });
+    try {
+      await pipeline(source, file);
+    } catch (error) {
+      // The file must be closed before it can be removed (Windows).
+      if (!file.closed) await once(file, 'close').catch(() => undefined);
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
         await rm(path, { force: true }).catch(() => undefined);
       }

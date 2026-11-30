@@ -1,4 +1,5 @@
 import { UserRefDto } from '../../common/dto/user-ref.dto.js';
+import type { AppointmentType } from '../appointments/appointment.enums.js';
 import type { Doctor } from '../doctors/entities/doctor.entity.js';
 import type { Visit } from '../visits/entities/visit.entity.js';
 import { visitType } from '../visits/visit-type.js';
@@ -92,7 +93,17 @@ export function toClinicalNote(
   };
 }
 
-// Requires `uploadedBy` to be loaded.
+// The linked visit's type (null when not linked or not set). Requires
+// `visit.appointment` loaded when the attachment has a visit.
+function visitTypeOf(attachment: PatientAttachment): AppointmentType | null {
+  if (attachment.visitId === null) return null;
+  if (!attachment.visit) {
+    throw new Error(`Attachment ${attachment.id}: visit is not loaded`);
+  }
+  return visitType(attachment.visit);
+}
+
+// Requires `uploadedBy` loaded, and `visit.appointment` for a linked one.
 export function toAttachment(
   attachment: PatientAttachment,
   toIso: ToIso,
@@ -101,6 +112,7 @@ export function toAttachment(
     id: attachment.id,
     patientId: attachment.patientId,
     visitId: attachment.visitId,
+    visitType: visitTypeOf(attachment),
     title: attachment.title,
     mimeType: attachment.mimeType,
     sizeBytes: attachment.sizeBytes,

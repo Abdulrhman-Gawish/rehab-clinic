@@ -257,6 +257,17 @@ export const deskEn = {
     noAttachments: 'No attachments',
     attachmentMeta: (type: string, kb: string, at: string, name: string) => `${type} · ${kb} KB · ${at} · ${name}`,
     linkedToVisit: ' · linked to a visit',
+    notLinked: ' · not linked to a visit',
+    typeFilter: 'Visit type',
+    typeFilterHint: 'Show the notes and files of examinations, follow-ups or sessions only. The medical info above is for every visit.',
+    typeCountTitle: (notes: string, files: string) =>
+      `${notes} ${notes === '1' ? 'note' : 'notes'} · ${files} ${files === '1' ? 'file' : 'files'}`,
+    filteredBy: (types: string) => `Visit type: ${types}`,
+    showAllTypes: 'Show all types',
+    noNotesOfType: 'No notes for the chosen visit types',
+    noAttachmentsOfType: 'No files for the chosen visit types',
+    unlinkedHidden: (n: string) =>
+      n === '1' ? '1 file not linked to a visit shows with all types' : `${n} files not linked to a visit show with all types`,
     draft: 'Draft (not signed, may still change)',
     signedAt: (at: string) => `Signed ${at}`,
     otherFields: 'Recorded under another appointment type',

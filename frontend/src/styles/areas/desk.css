@@ -75,6 +75,19 @@
 .file-row__icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius-sm); background: var(--color-surface-brand); color: var(--color-brand); }
 .file-row__text { flex: 1 1 auto; min-width: 0; display: grid; }
 .file-row__title { font-weight: var(--font-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-row__title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); min-width: 0; }
+.file-row__title-line .file-row__title { min-width: 0; max-width: 100%; }
+.file-row__title-line .badge { flex: none; }
+
+/* Medical & clinical tab: the visit type filter between the medical info and the records it narrows. */
+.clinical-filter { display: grid; gap: var(--space-3); }
+.clinical-filter__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.clinical-filter__title {
+  display: inline-flex; align-items: center; gap: var(--space-2); margin: 0;
+  font-size: var(--text-body); font-weight: var(--font-weight-semibold);
+}
+.clinical-filter__title .icon { --icon-size: 18px; color: var(--color-brand); }
+.clinical-filter .field__help { margin: 0; }
 .file-row__meta { font-size: var(--text-caption); color: var(--color-text-muted); }
 
 /* Audit values dialog: before / after side by side. */

@@ -21,6 +21,10 @@ import {
 } from '../../../common/dto/pagination.dto.js';
 import { AppointmentType } from '../../appointments/appointment.enums.js';
 import { NoteStatus } from '../clinical.enums.js';
+import {
+  VisitTypeFilterField,
+  type VisitTypeFilter,
+} from '../visit-type-filter.js';
 
 const MAX_TEXT = 5000;
 
@@ -129,6 +133,16 @@ export class AttachmentListQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   visitId?: string;
+
+  @VisitTypeFilterField(
+    'Only the attachments linked to visits of these types (files not linked to a visit never match).',
+  )
+  type?: VisitTypeFilter[];
+}
+
+export class ClinicalNotesQueryDto extends PaginationQueryDto {
+  @VisitTypeFilterField('Only the notes of visits of these types.')
+  type?: VisitTypeFilter[];
 }
 
 export class NeedsAttentionQueryDto extends PaginationQueryDto {
@@ -289,6 +303,14 @@ export class AttachmentResponseDto {
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   visitId: string | null;
 
+  @ApiProperty({
+    enum: AppointmentType,
+    nullable: true,
+    description:
+      "The linked visit's type (its appointment's, or a walk-in's own); null when not linked or not set",
+  })
+  visitType: AppointmentType | null;
+
   @ApiProperty({ example: 'Knee X-ray' })
   title: string;
 
@@ -303,6 +325,42 @@ export class AttachmentResponseDto {
 
   @ApiProperty()
   createdAt: string;
+}
+
+// How many records each visit type has (NONE = type not set).
+export class VisitTypeCountsDto {
+  @ApiProperty({ example: 2 })
+  EXAMINATION: number;
+
+  @ApiProperty({ example: 5 })
+  FOLLOW_UP: number;
+
+  @ApiProperty({ example: 12 })
+  SESSION: number;
+
+  @ApiProperty({ example: 0 })
+  NONE: number;
+}
+
+export class ClinicalTypeCountsDto {
+  @ApiProperty({
+    type: VisitTypeCountsDto,
+    description: 'The notes the caller can read (doctors: SIGNED only)',
+  })
+  notes: VisitTypeCountsDto;
+
+  @ApiProperty({
+    type: VisitTypeCountsDto,
+    description: 'Attachments linked to a visit, by its type',
+  })
+  attachments: VisitTypeCountsDto;
+
+  @ApiProperty({
+    example: 1,
+    description:
+      'Attachments not linked to a visit (they match no visit type filter)',
+  })
+  unlinkedAttachments: number;
 }
 
 // One class per item type: Swagger names the schema after it.

@@ -185,6 +185,8 @@ export const en = {
       CATEGORY_NAME_TAKEN: 'A category with this name already exists.',
       CATEGORY_RESERVED: 'Only the system records expenses in this category (doctor commission payouts).',
       UNSUPPORTED_FILE_TYPE: 'Only JPG, PNG, WEBP or PDF files are accepted.',
+      UNSUPPORTED_VIDEO_TYPE: 'Only MP4, MOV or WebM videos are accepted.',
+      VIDEO_TOO_LARGE: 'The video is too large (200 MB at most).',
       NOTE_NOT_ALLOWED: 'A note can only be written for an active visit.',
       NOTE_SIGNED: 'This note is already signed; save your changes instead.',
       NOTE_FIELDS_NOT_IN_TYPE: 'The appointment type has changed, so the note now shows other fields. Check them and save again.',
@@ -342,7 +344,7 @@ export const en = {
     PatientSource: { ONLINE: 'Online', RECEPTION: 'Reception' },
     Gender: { MALE: 'Male', FEMALE: 'Female' },
     UserRole: { OWNER: 'Owner', DOCTOR: 'Doctor', RECEPTIONIST: 'Receptionist' },
-    ClientReviewType: { TEXT: 'Text', IMAGE: 'Image', GALLERY: 'Gallery' },
+    ClientReviewType: { TEXT: 'Text', IMAGE: 'Image', GALLERY: 'Gallery', VIDEO: 'Video' },
     AcquisitionChannel: {
       FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram', OTHER_SOCIAL_MEDIA: 'Other social media', GOOGLE: 'Google search / Maps',
       GOOGLE_ADS: 'Google Ads', ADVERTISEMENT: 'Advertisement (print, outdoor, radio)', FRIENDS_FAMILY: 'Friends and family',

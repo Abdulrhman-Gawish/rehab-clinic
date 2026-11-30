@@ -58,6 +58,8 @@ import {
   ClinicalHistoryDto,
   ClinicalNoteInputDto,
   ClinicalNoteResponseDto,
+  ClinicalNotesQueryDto,
+  ClinicalTypeCountsDto,
   MedicalInfoDto,
   MedicalInfoResponseDto,
   NeedsAttentionEntryDto,
@@ -134,15 +136,30 @@ export class PatientClinicalController {
   @ApiOperation({
     summary: 'Notes of every doctor (newest visit first) with addenda',
     description:
-      'The notes of clinical-history on their own. Doctors get SIGNED notes only; the OWNER also the DRAFTs (read-only).',
+      'The notes of clinical-history on their own, optionally of some visit types only (`type`). Doctors get SIGNED notes only; the OWNER also the DRAFTs (read-only).',
   })
   @ApiOkResponse({ type: PaginatedNotes })
   listNotes(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: PaginationQueryDto,
+    @Query() query: ClinicalNotesQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Paginated<ClinicalNoteResponseDto>> {
     return this.notes.listForPatient(id, query, user);
+  }
+
+  @Get('clinical-type-counts')
+  @Auth(...READERS)
+  @ApiOperation({
+    summary: 'Notes and attachments per visit type (for the type filter)',
+    description:
+      'Counts what clinical-notes and attachments return for each `type`; doctors count SIGNED notes only.',
+  })
+  @ApiOkResponse({ type: ClinicalTypeCountsDto })
+  typeCounts(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ClinicalTypeCountsDto> {
+    return this.notes.typeCounts(id, user);
   }
 
   @Post('attachments')

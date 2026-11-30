@@ -234,6 +234,11 @@ npm run start:dev
    - **Overview**: counts, balance, next appointment, last visit, doctors seen, notes still to write.
    - **Medical & clinical** (owner, doctors): medical info, then the notes and the attachments, each with its own
      pages (10 per page). The owner has no **Appointments** tab (reception and doctors do).
+     - **Visit type** chips (Examination, Follow-up, Session; "Type not set" only when the patient has such records)
+       between the medical info and the records: several can be on, none = all. Each chip shows how many notes and
+       files that type has (hover for the split). They narrow the notes and the attachments (kept in the URL, e.g.
+       `?tab=clinical&type=EXAMINATION`); the medical info is for every visit. Each file shows its visit's type; files
+       not linked to a visit show only with all types (the attachments card says how many).
    - **Timeline**: filter by type or dates, and use **Load more**.
    - Log in as a doctor to see that billing events and the balance disappear; as reception, the clinical events.
 9. **Packages**:
@@ -263,7 +268,8 @@ npm run start:dev
       service and package. Past visits and invoices keep the name. It is refused (`DOCTOR_HAS_APPOINTMENTS`) while
       they have pending or confirmed appointments from today on; cancel or move those first.
 12. **Owner → Salaries** (`/owner/salaries`): a month picker and a doctor dropdown. Without a doctor: every doctor's
-    pay type, sessions, commission, earned, paid and remaining, with totals. Pick a doctor (dropdown or **Open**):
+    pay type, fixed salary, commission (with the session count), earned (= fixed salary + commission; hover it for the
+    two parts), paid and remaining, with totals. A zero part is muted. Pick a doctor (dropdown or **Open**):
     - **Salary terms** → **Set terms**: applies from a month, fixed monthly salary (0 = commission only), commission
       none / per session (one rate) / per service (a rate per service, "None" = no commission), each a fixed amount or a
       percentage. Earlier versions are listed; a month that has a payment can't get new terms.
@@ -294,12 +300,19 @@ npm run start:dev
     - Owner → **Client reviews** (`/owner/reviews`, in the Website group). Other roles never see it, are sent back to
       their own home from `/owner/reviews...`, and the API answers 403 to them.
     - The list: search (client, text, keyword; Arabic spelling variants match), type and status filters (kept in the
-      URL), 20 per page from the server. Each row has **view** (dialog with the whole text, the keywords and the files,
-      pictures previewed), **edit**, **publish / unpublish** and **delete** (red confirm).
-    - The form (`/owner/reviews/new`, `/owner/reviews/:id/edit`): review type (Text, Image, Gallery), client name, the
-      review, keywords (Enter or a comma adds one), the attachments (click or drop on the box; JPG, PNG, WEBP or PDF,
-      5 MB each, 10 per review; × removes one) and **Published**. One save sends everything; **Cancel** asks first when
-      something changed.
+      URL), 20 per page from the server. Each row has **view** (dialog with the video, the whole text, the keywords and
+      the files, pictures previewed), **edit**, **publish / unpublish** and **delete** (red confirm).
+    - The form (`/owner/reviews/new`, `/owner/reviews/:id/edit`): review type (Text, Image, Gallery, Video), client
+      name, the review, keywords (Enter or a comma adds one), the attachments (click or drop on the box; JPG, PNG, WEBP
+      or PDF, 5 MB each, 10 per review; × removes one) and **Published**. One save sends everything; **Cancel** asks
+      first when something changed.
+    - **Video** reviews: a Video field (click or drop; MP4, MOV or WebM, up to 200 MB) previews the picked video in the
+      page, with **Replace video** and **Remove video**; the text becomes optional and pictures or PDFs can go beside
+      the video. A video dropped on another type asks for the Video type first; switching a review with a video to
+      another type warns that saving removes it. Saving shows the upload progress (sent / total, percent) with
+      **Cancel upload**, and the browser asks before the tab is closed mid-upload. A saved video loads only when
+      **Play** is pressed (it can be 200 MB), with its download progress; a format the browser can't play offers
+      **Download** instead.
 
 Times are shown in Africa/Cairo, with Western digits in both languages. API errors appear as an error toast (top end
 of the screen) in the UI language, with the technical details (status, `code`, message) folded underneath. When a

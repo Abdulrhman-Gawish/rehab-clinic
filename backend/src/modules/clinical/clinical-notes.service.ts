@@ -43,13 +43,22 @@ import type {
   ClinicalHistoryDto,
   ClinicalNoteInputDto,
   ClinicalNoteResponseDto,
+  ClinicalNotesQueryDto,
+  ClinicalTypeCountsDto,
   NeedsAttentionEntryDto,
   NeedsAttentionQueryDto,
+  VisitTypeCountsDto,
 } from './dto/clinical.dto.js';
 import { ClinicalNoteAddendum } from './entities/clinical-note-addendum.entity.js';
 import { ClinicalNote } from './entities/clinical-note.entity.js';
 import { PatientAttachment } from './entities/patient-attachment.entity.js';
 import { MedicalInfoService } from './medical-info.service.js';
+import {
+  NO_VISIT_TYPE,
+  visitTypeSql,
+  whereVisitType,
+  type VisitTypeFilter,
+} from './visit-type-filter.js';
 
 @Injectable()
 export class ClinicalNotesService {
@@ -206,14 +215,76 @@ export class ClinicalNotesService {
 
   // ---------- History ----------
 
-  /** One page of the patient's notes (see `notesPage`), on its own. */
+  /**
+   * One page of the patient's notes (see `notesPage`), on its own;
+   * optionally only those of visits of some types.
+   */
   async listForPatient(
     patientId: string,
-    query: PaginationQueryDto,
+    query: ClinicalNotesQueryDto,
     user: AuthenticatedUser,
   ): Promise<Paginated<ClinicalNoteResponseDto>> {
     await this.access.assertCanAccessPatient(user, patientId);
-    return this.notesPage(patientId, query, user);
+    return this.notesPage(patientId, query, user, query.type);
+  }
+
+  /**
+   * How many of the patient's notes (those the caller can read) and
+   * attachments each visit type has, for the type filter.
+   */
+  async typeCounts(
+    patientId: string,
+    user: AuthenticatedUser,
+  ): Promise<ClinicalTypeCountsDto> {
+    await this.access.assertCanAccessPatient(user, patientId);
+    const type = `COALESCE(${visitTypeSql('visit', 'appointment')}::text, '${NO_VISIT_TYPE}')`;
+
+    const notes = this.dataSource
+      .getRepository(ClinicalNote)
+      .createQueryBuilder('note')
+      .innerJoin('note.visit', 'visit')
+      .leftJoin('visit.appointment', 'appointment')
+      .select(type, 'type')
+      .addSelect('count(*)::int', 'count')
+      .where('note.patientId = :patientId', { patientId })
+      .groupBy('1');
+    if (user.role !== UserRole.OWNER) {
+      notes.andWhere('note.status = :signed', { signed: NoteStatus.SIGNED });
+    }
+
+    // Unlinked attachments get no type (their visit columns are all null).
+    const attachments = await this.dataSource
+      .getRepository(PatientAttachment)
+      .createQueryBuilder('attachment')
+      .leftJoin('attachment.visit', 'visit')
+      .leftJoin('visit.appointment', 'appointment')
+      .select(
+        `CASE WHEN "visit"."id" IS NULL THEN NULL ELSE ${type} END`,
+        'type',
+      )
+      .addSelect('count(*)::int', 'count')
+      .where('attachment.patientId = :patientId', { patientId })
+      .groupBy('1')
+      .getRawMany<{ type: VisitTypeFilter | null; count: number }>();
+
+    const byType = (
+      rows: { type: VisitTypeFilter | null; count: number }[],
+    ) => {
+      const counts: VisitTypeCountsDto = {
+        EXAMINATION: 0,
+        FOLLOW_UP: 0,
+        SESSION: 0,
+        NONE: 0,
+      };
+      for (const row of rows) if (row.type) counts[row.type] = row.count;
+      return counts;
+    };
+    return {
+      notes: byType(await notes.getRawMany()),
+      attachments: byType(attachments),
+      unlinkedAttachments:
+        attachments.find((row) => row.type === null)?.count ?? 0,
+    };
   }
 
   /**
@@ -231,7 +302,7 @@ export class ClinicalNotesService {
       .getRepository(PatientAttachment)
       .find({
         where: { patientId },
-        relations: { uploadedBy: true },
+        relations: { uploadedBy: true, visit: { appointment: true } },
         order: { createdAt: 'DESC' },
       });
 
@@ -253,6 +324,7 @@ export class ClinicalNotesService {
     patientId: string,
     query: PaginationQueryDto,
     user: AuthenticatedUser,
+    types?: readonly VisitTypeFilter[],
   ): Promise<Paginated<ClinicalNoteResponseDto>> {
     const qb = this.noteQuery().where('note.patientId = :patientId', {
       patientId,
@@ -260,6 +332,7 @@ export class ClinicalNotesService {
     if (user.role !== UserRole.OWNER) {
       qb.andWhere('note.status = :signed', { signed: NoteStatus.SIGNED });
     }
+    whereVisitType(qb, types, 'visit', 'appointment');
     const [notes, total] = await qb
       .orderBy('visit.attendedAt', 'DESC')
       .addOrderBy('note.id', 'DESC')
@@ -477,7 +550,7 @@ export class ClinicalNotesService {
       .getRepository(PatientAttachment)
       .find({
         where: { visitId: In(notes.map((n) => n.visitId)) },
-        relations: { uploadedBy: true },
+        relations: { uploadedBy: true, visit: { appointment: true } },
         order: { createdAt: 'DESC', id: 'DESC' },
       });
     return notes.map((note) =>

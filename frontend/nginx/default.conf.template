@@ -26,6 +26,7 @@ server {
     index index.html;
 
     # The API caps uploads at 5 MB and answers larger ones with its own 413 (shown in the UI); leave it room to.
+    # Client reviews also take a video (location below).
     client_max_body_size 10m;
 
     gzip on;
@@ -46,15 +47,24 @@ server {
     resolver 127.0.0.11 valid=10s ipv6=off;
     set $backend "${BACKEND_URL}";
 
+    # For every proxied location below.
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    # The backend trusts one proxy hop (TRUST_PROXY=true): the last entry, added here, is the client address.
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
     location /api/ {
         # No URI part: the request path (/api/v1/...) is passed unchanged.
         proxy_pass $backend;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        # The backend trusts one proxy hop (TRUST_PROXY=true): the last entry, added here, is the client address.
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # A client review carries one video of up to 200 MB plus pictures of 5 MB (the API checks each file and answers
+    # 413 itself). nginx receives the whole body before passing it on, so a slow upload never holds the API.
+    location /api/v1/client-reviews {
+        client_max_body_size 260m;
+        proxy_pass $backend;
     }
 
     # Container health check (the Dockerfile's HEALTHCHECK).

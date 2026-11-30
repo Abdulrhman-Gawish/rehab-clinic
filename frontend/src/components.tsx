@@ -46,14 +46,24 @@ export const NO_TYPE = 'NONE';
 export const matchesType = (type: string | null | undefined, types: readonly string[]) =>
   types.length === 0 || types.includes(type ?? NO_TYPE);
 
-/** Appointment type filter chips (several can be on; none = every type), with "Type not set" last. */
-export function TypeFilterChips({ value, onToggle }: { value: readonly string[]; onToggle: (type: string) => void }) {
+/**
+ * Appointment type filter chips (several can be on; none = every type), with "Type not set" last. With `counts`, each
+ * chip shows its number (`titles`: a tooltip each), and "Type not set" only when it has some or is on.
+ */
+export function TypeFilterChips({ value, onToggle, counts, titles, label: groupLabel }: {
+  value: readonly string[]; onToggle: (type: string) => void;
+  counts?: Partial<Record<string, number>>; titles?: Partial<Record<string, string>>; label?: string;
+}) {
   const { t } = useI18n();
+  const types = [...APPOINTMENT_TYPES, NO_TYPE].filter(
+    (type) => !counts || type !== NO_TYPE || (counts[type] ?? 0) > 0 || value.includes(type),
+  );
   return (
-    <div className="filter-chips">
-      {[...APPOINTMENT_TYPES, NO_TYPE].map((type) => (
-        <FilterChip key={type} pressed={value.includes(type)} onClick={() => onToggle(type)}>
+    <div className="filter-chips" role="group" aria-label={groupLabel}>
+      {types.map((type) => (
+        <FilterChip key={type} pressed={value.includes(type)} onClick={() => onToggle(type)} title={titles?.[type]}>
           {type === NO_TYPE ? t.apptType.notSet : label(t.enums.AppointmentType, type)}
+          {counts && <span className="filter-chip__count">{fmtNumber(counts[type] ?? 0)}</span>}
         </FilterChip>
       ))}
     </div>

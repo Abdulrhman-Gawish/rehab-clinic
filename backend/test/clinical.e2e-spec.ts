@@ -731,6 +731,140 @@ describe('Clinical records (e2e)', () => {
       expect(all.body.meta.total).toBe(2);
     });
 
+    it("notes and attachments filter by their visit's type (an appointment's or a walk-in's own, NONE = not set); the counts match", async () => {
+      const { visit: exam } = await typedVisit(AppointmentType.EXAMINATION);
+      const { appointment: followUpAppointment, visit: followUp } =
+        await typedVisit(AppointmentType.FOLLOW_UP);
+      const { visit: session } = await typedVisit(AppointmentType.SESSION);
+      const { visit: legacy } = await typedVisit(null);
+      const walkIn = await insertVisit(ctx.dataSource, {
+        patientId: patient.id,
+        doctorId: doctorA.doctorId,
+        serviceId,
+        attendedById: owner.id,
+        type: AppointmentType.SESSION,
+        attendedAt: new Date(Date.UTC(2026, 9, 1, 8)),
+      });
+      for (const v of [exam, followUp, session, walkIn]) {
+        await writeNote(v.id, doctorA, { painScore: 3 }).expect(200);
+        await sign(v.id, doctorA).expect(200);
+      }
+      // A draft: the OWNER reads it, doctors don't.
+      await writeNote(legacy.id, doctorA, { painScore: 5 }).expect(200);
+      const files = [
+        await upload(doctorA, PNG, 'a.png', {
+          title: 'X-ray',
+          visitId: exam.id,
+        }),
+        await upload(doctorA, PDF, 'b.pdf', {
+          title: 'Report',
+          visitId: exam.id,
+        }),
+        await upload(doctorA, PDF, 'c.pdf', {
+          title: 'Plan',
+          visitId: walkIn.id,
+        }),
+        await upload(doctorA, PDF, 'd.pdf', { title: 'Old labs' }),
+      ];
+      for (const file of files) expect(file.status).toBe(201);
+      expect(files.map((f) => f.body.visitType)).toEqual([
+        'EXAMINATION',
+        'EXAMINATION',
+        'SESSION',
+        null,
+      ]);
+
+      const notesOf = async (query: string, by: TestUser = doctorA) =>
+        (
+          await request(server)
+            .get(api(`/patients/${patient.id}/clinical-notes${query}`))
+            .set(as(by))
+            .expect(200)
+        ).body as {
+          items: { visit: { id: string } }[];
+          meta: { total: number };
+        };
+      const ids = async (query: string, by?: TestUser) =>
+        (await notesOf(query, by)).items.map((n) => n.visit.id);
+
+      expect(await ids('?type=EXAMINATION')).toEqual([exam.id]);
+      // Newest visit first: typedVisit's visits are attended now, the walk-in
+      // on 1 October.
+      expect(await ids('?type=SESSION')).toEqual([session.id, walkIn.id]);
+      expect(await ids('?type=EXAMINATION&type=FOLLOW_UP')).toEqual([
+        followUp.id,
+        exam.id,
+      ]);
+      expect(await ids('?type=EXAMINATION,FOLLOW_UP')).toHaveLength(2);
+      expect(await ids('?type=NONE')).toEqual([]);
+      expect(await ids('?type=NONE', owner)).toEqual([legacy.id]);
+      expect((await notesOf('')).meta.total).toBe(4);
+      const paged = await notesOf('?type=SESSION&limit=1&page=2');
+      expect(paged.meta.total).toBe(2);
+      expect(paged.items.map((n) => n.visit.id)).toEqual([walkIn.id]);
+
+      const filesOf = async (query: string) =>
+        (
+          await request(server)
+            .get(api(`/patients/${patient.id}/attachments${query}`))
+            .set(as(doctorA))
+            .expect(200)
+        ).body as { items: { title: string; visitType: string | null }[] };
+      expect((await filesOf('?type=EXAMINATION')).items).toMatchObject([
+        { title: 'Report', visitType: 'EXAMINATION' },
+        { title: 'X-ray', visitType: 'EXAMINATION' },
+      ]);
+      expect(
+        (await filesOf('?type=SESSION')).items.map((f) => f.title),
+      ).toEqual(['Plan']);
+      // A file not linked to a visit has no type: only the unfiltered list.
+      expect((await filesOf('?type=NONE')).items).toEqual([]);
+      expect((await filesOf('')).items.map((f) => f.visitType)).toEqual([
+        null,
+        'SESSION',
+        'EXAMINATION',
+        'EXAMINATION',
+      ]);
+
+      const counts = async (by: TestUser) =>
+        (
+          await request(server)
+            .get(api(`/patients/${patient.id}/clinical-type-counts`))
+            .set(as(by))
+            .expect(200)
+        ).body;
+      expect(await counts(doctorA)).toEqual({
+        notes: { EXAMINATION: 1, FOLLOW_UP: 1, SESSION: 2, NONE: 0 },
+        attachments: { EXAMINATION: 2, FOLLOW_UP: 0, SESSION: 1, NONE: 0 },
+        unlinkedAttachments: 1,
+      });
+      expect((await counts(owner)).notes.NONE).toBe(1);
+
+      // The filter follows a type change at reception.
+      await changeType(followUpAppointment.id, AppointmentType.EXAMINATION);
+      expect(await ids('?type=EXAMINATION')).toEqual([followUp.id, exam.id]);
+      expect((await counts(doctorA)).notes).toMatchObject({
+        EXAMINATION: 2,
+        FOLLOW_UP: 0,
+      });
+
+      // Unknown types are 400; the usual access rules apply.
+      for (const path of ['clinical-notes', 'attachments']) {
+        await request(server)
+          .get(api(`/patients/${patient.id}/${path}?type=CONSULTATION`))
+          .set(as(doctorA))
+          .expect(400);
+      }
+      await request(server)
+        .get(api(`/patients/${patient.id}/clinical-type-counts`))
+        .set(as(receptionist))
+        .expect(403);
+      await request(server)
+        .get(api(`/patients/${patient.id}/clinical-type-counts`))
+        .set(as(doctorC))
+        .expect(404);
+    });
+
     it('reception never reads notes, before or after changing the type', async () => {
       const { appointment, visit: typed } = await typedVisit(
         AppointmentType.FOLLOW_UP,
