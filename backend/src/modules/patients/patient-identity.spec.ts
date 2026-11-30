@@ -2,6 +2,7 @@ import { Gender } from '../../common/enums/gender.enum.js';
 import {
   codeDigits,
   formatPatientCode,
+  PATIENT_CODE_PATTERN,
   normalizeNationalId,
   normalizePassport,
   parseNationalId,
@@ -51,14 +52,29 @@ describe('patient identity', () => {
     expect(normalizePassport(' a12 34-567 ')).toBe('A1234567');
   });
 
-  it('builds the RH code from the first 4 digits (0000 for a passport) and a 4-digit sequence', () => {
-    expect(codeDigits('29001010112345')).toBe('2900');
-    expect(codeDigits(null)).toBe('0000');
-    expect(formatPatientCode('2900', 1)).toBe('RH29000001');
-    expect(formatPatientCode('3051', 9999)).toBe('RH30519999');
-    expect(formatPatientCode('0000', 42)).toBe('RH00000042');
-    expect(() => formatPatientCode('2900', 0)).toThrow();
-    expect(() => formatPatientCode('2900', 10000)).toThrow();
-    expect(() => formatPatientCode('290', 1)).toThrow();
+  it('builds the RH code from the first 6 digits (000000 for a passport) and a 4-digit sequence', () => {
+    expect(codeDigits('29004121234567')).toBe('290041');
+    expect(codeDigits(null)).toBe('000000');
+    expect(formatPatientCode('290041', 1)).toBe('RH2900410001');
+    expect(formatPatientCode('305123', 9999)).toBe('RH3051239999');
+    expect(formatPatientCode('000000', 42)).toBe('RH0000000042');
+    expect(() => formatPatientCode('290041', 0)).toThrow();
+    expect(() => formatPatientCode('290041', 10000)).toThrow();
+    expect(() => formatPatientCode('2900', 1)).toThrow();
+    expect(() => formatPatientCode('29004a', 1)).toThrow();
+  });
+
+  it('recognizes both code forms: RH + 6 + 4, and the first RH + 4 + 4', () => {
+    for (const code of ['RH2900410001', 'RH29000001']) {
+      expect(PATIENT_CODE_PATTERN.test(code)).toBe(true);
+    }
+    for (const code of [
+      'RH290041001',
+      'RH290041000011',
+      'R2900410001',
+      'RH29004100O1',
+    ]) {
+      expect(PATIENT_CODE_PATTERN.test(code)).toBe(false);
+    }
   });
 });

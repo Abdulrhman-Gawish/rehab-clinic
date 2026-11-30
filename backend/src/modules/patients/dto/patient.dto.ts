@@ -259,8 +259,9 @@ export class PatientResponseDto {
   @ApiProperty({
     nullable: true,
     type: String,
-    example: 'RH29000001',
-    description: 'Clinic code; null until the identity document is recorded',
+    example: 'RH2900410001',
+    description:
+      "Clinic code: RH + the National ID's first 6 digits (000000 for a passport) + a 4-digit sequence per those digits; codes given before keep their first form, RH + 4 + 4. Null until the identity document is recorded",
   })
   patientCode: string | null;
 

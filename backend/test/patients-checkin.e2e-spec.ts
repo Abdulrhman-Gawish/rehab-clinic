@@ -104,38 +104,38 @@ describe('Patient identity and check-in details (e2e)', () => {
   // ---------- patient code ----------
 
   describe('patient code', () => {
-    it('RH + the first 4 digits of the National ID + a sequence per those digits; birth date and gender from the ID', async () => {
+    it('RH + the first 6 digits of the National ID + a sequence per those digits; birth date and gender from the ID', async () => {
       const first = await register({
         nationalId: nid('900101', '0123'),
       }).expect(201);
       expect(first.body).toMatchObject({
-        patientCode: 'RH29000001',
+        patientCode: 'RH2900100001',
         nationalId: '29001010101231',
         passportNumber: null,
         dateOfBirth: '1990-01-01',
         gender: 'MALE', // ...3: odd
       });
       const second = await register({
-        nationalId: nid('900215', '0124'),
+        nationalId: nid('900105', '0124'),
       }).expect(201);
       expect(second.body).toMatchObject({
-        patientCode: 'RH29000002',
-        dateOfBirth: '1990-02-15',
+        patientCode: 'RH2900100002',
+        dateOfBirth: '1990-01-05',
         gender: 'FEMALE',
       });
       // Another prefix starts at 0001.
       const other = await register({
         nationalId: nid('051231', '0335', '3'),
       }).expect(201);
-      expect(other.body.patientCode).toBe('RH30510001');
-      // A passport (non-Egyptian): 0000 digits.
+      expect(other.body.patientCode).toBe('RH3051230001');
+      // A passport (non-Egyptian): 000000 digits.
       const visitor = await register({
         passportNumber: ' a12-345 678 ',
         gender: 'FEMALE',
         dateOfBirth: '1980-03-03',
       }).expect(201);
       expect(visitor.body).toMatchObject({
-        patientCode: 'RH00000001',
+        patientCode: 'RH0000000001',
         passportNumber: 'A12345678',
         nationalId: null,
       });
@@ -144,13 +144,71 @@ describe('Patient identity and check-in details (e2e)', () => {
       expect(plain.body.patientCode).toBeNull();
     });
 
+    it('codes given in the first form (RH + 4 + 4) stay valid and searchable; new ones use 6 digits', async () => {
+      const old = await register({}).expect(201);
+      await ctx.dataSource.query(
+        `UPDATE patients SET patient_code = 'RH29000007', national_id = $2 WHERE id = $1`,
+        [old.body.id, nid('900101', '0999')],
+      );
+      await ctx.dataSource.query(
+        `INSERT INTO patient_code_counters (prefix, last_value) VALUES ('2900', 7)`,
+      );
+      // Same first 4 digits: the 6-digit counter starts on its own.
+      const fresh = await register({
+        nationalId: nid('900101', '0123'),
+      }).expect(201);
+      expect(fresh.body.patientCode).toBe('RH2900100001');
+
+      for (const search of ['RH29000007', 'rh29000007']) {
+        const res = await as(receptionist)
+          .get(`/patients?search=${search}`)
+          .expect(200);
+        expect(res.body.items.map((p: { id: string }) => p.id)).toEqual([
+          old.body.id,
+        ]);
+      }
+      const byNew = await as(receptionist)
+        .get('/patients?search=RH2900100001')
+        .expect(200);
+      expect(byNew.body.items.map((p: { id: string }) => p.id)).toEqual([
+        fresh.body.id,
+      ]);
+
+      // A whole code finds that patient only, though other phone numbers
+      // contain its digits (RH0000000001 -> "1").
+      const visitor = await register({
+        passportNumber: 'P1234567',
+        gender: 'MALE',
+        dateOfBirth: '1980-03-03',
+      }).expect(201);
+      expect(visitor.body.patientCode).toBe('RH0000000001');
+      for (const by of [receptionist, doctor]) {
+        const res = await as(by)
+          .get('/patients?search=rh0000000001')
+          .expect(200);
+        expect(res.body.items.map((p: { id: string }) => p.id)).toEqual([
+          visitor.body.id,
+        ]);
+      }
+
+      // The database takes either form, nothing else.
+      for (const bad of ['RH290010001', 'RH29001000011', 'XX2900100002']) {
+        await expect(
+          ctx.dataSource.query(
+            `UPDATE patients SET patient_code = $2 WHERE id = $1`,
+            [fresh.body.id, bad],
+          ),
+        ).rejects.toThrow(/chk_patients_patient_code|value too long/);
+      }
+    });
+
     it('Arabic digits, spaces and dashes in a National ID are accepted', async () => {
       const res = await register({
         nationalId: '٢٩٠ ٠١٠١-٠١٠١٢٣١',
       }).expect(201);
       expect(res.body).toMatchObject({
         nationalId: '29001010101231',
-        patientCode: 'RH29000001',
+        patientCode: 'RH2900100001',
       });
     });
 
@@ -167,11 +225,11 @@ describe('Patient identity and check-in details (e2e)', () => {
       expect(codes).toEqual(
         Array.from(
           { length: 12 },
-          (_, i) => `RH2900${String(i + 1).padStart(4, '0')}`,
+          (_, i) => `RH290010${String(i + 1).padStart(4, '0')}`,
         ),
       );
       const [counter] = await ctx.dataSource.query(
-        `SELECT last_value FROM patient_code_counters WHERE prefix = '2900'`,
+        `SELECT last_value FROM patient_code_counters WHERE prefix = '290010'`,
       );
       expect(counter.last_value).toBe(12);
     });
@@ -180,7 +238,7 @@ describe('Patient identity and check-in details (e2e)', () => {
       const first = await register({
         nationalId: nid('900101', '0123'),
       }).expect(201);
-      // Same phone: the code RH29000002 is drawn, then the insert fails on
+      // Same phone: the code RH2900100002 is drawn, then the insert fails on
       // the phone and the whole transaction (counter included) rolls back.
       await as(receptionist)
         .post('/patients', {
@@ -192,17 +250,17 @@ describe('Patient identity and check-in details (e2e)', () => {
       const next = await register({ nationalId: nid('900102', '0125') }).expect(
         201,
       );
-      expect(next.body.patientCode).toBe('RH29000002');
+      expect(next.body.patientCode).toBe('RH2900100002');
     });
 
     it('9999 codes per prefix, then 422 PATIENT_CODE_EXHAUSTED (nothing saved)', async () => {
       await ctx.dataSource.query(
-        `INSERT INTO patient_code_counters (prefix, last_value) VALUES ('2900', 9998)`,
+        `INSERT INTO patient_code_counters (prefix, last_value) VALUES ('290010', 9998)`,
       );
       const last = await register({ nationalId: nid('900101', '0123') }).expect(
         201,
       );
-      expect(last.body.patientCode).toBe('RH29009999');
+      expect(last.body.patientCode).toBe('RH2900109999');
       const number = nextPhone();
       const res = await as(receptionist)
         .post('/patients', {
@@ -213,7 +271,7 @@ describe('Patient identity and check-in details (e2e)', () => {
         .expect(422);
       expect(res.body).toMatchObject({
         code: 'PATIENT_CODE_EXHAUSTED',
-        details: { digits: '2900' },
+        details: { digits: '290010' },
       });
       const found = await as(receptionist)
         .get(`/patients/lookup?phone=${number}`)
@@ -230,14 +288,14 @@ describe('Patient identity and check-in details (e2e)', () => {
       const set = await as(receptionist)
         .patch(`/patients/${id}`, { nationalId: nid('900101', '0123') })
         .expect(200);
-      expect(set.body.patientCode).toBe('RH29000001');
+      expect(set.body.patientCode).toBe('RH2900100001');
 
       const locked = await as(receptionist)
         .patch(`/patients/${id}`, { nationalId: nid('850505', '0123') })
         .expect(403);
       expect(locked.body).toMatchObject({
         code: 'PATIENT_IDENTITY_LOCKED',
-        details: { patientCode: 'RH29000001' },
+        details: { patientCode: 'RH2900100001' },
       });
       await as(receptionist)
         .patch(`/patients/${id}`, { passportNumber: 'B7654321' })
@@ -260,7 +318,7 @@ describe('Patient identity and check-in details (e2e)', () => {
       expect(corrected.body).toMatchObject({
         nationalId: nid('850505', '0123'),
         dateOfBirth: '1985-05-05',
-        patientCode: 'RH29000001',
+        patientCode: 'RH2900100001',
       });
     });
   });
@@ -333,7 +391,7 @@ describe('Patient identity and check-in details (e2e)', () => {
       expect(withId.body).toMatchObject({
         dateOfBirth: '1990-01-01',
         gender: 'MALE',
-        patientCode: 'RH29000001',
+        patientCode: 'RH2900100001',
       });
     });
 
@@ -379,7 +437,7 @@ describe('Patient identity and check-in details (e2e)', () => {
         .get(`/patients/${created.body.id}`)
         .expect(200);
       expect(asDoctor.body).toMatchObject({
-        patientCode: 'RH29000001',
+        patientCode: 'RH2900100001',
         nationalId: null,
         passportNumber: null,
       });
@@ -388,13 +446,13 @@ describe('Patient identity and check-in details (e2e)', () => {
         .expect(200);
       expect(byId.body.items).toEqual([]);
       const byCode = await as(doctor)
-        .get('/patients?search=rh29000001')
+        .get('/patients?search=rh2900100001')
         .expect(200);
       expect(byCode.body.items.map((p: { id: string }) => p.id)).toEqual([
         created.body.id,
       ]);
 
-      for (const search of ['RH29000001', nid('900101', '0123')]) {
+      for (const search of ['RH2900100001', nid('900101', '0123')]) {
         const res = await as(receptionist)
           .get(`/patients?search=${search}`)
           .expect(200);
@@ -494,7 +552,7 @@ describe('Patient identity and check-in details (e2e)', () => {
         .get(`/patients/${patient.id}`)
         .expect(200);
       expect(saved.body).toMatchObject({
-        patientCode: 'RH29000001',
+        patientCode: 'RH2900100001',
         nationalId: DETAILS.nationalId,
         dateOfBirth: '1990-01-01',
         gender: 'MALE',
@@ -595,7 +653,7 @@ describe('Patient identity and check-in details (e2e)', () => {
         .get(`/patients/${visit.body.patient.id}`)
         .expect(200);
       expect(created.body).toMatchObject({
-        patientCode: 'RH00000001',
+        patientCode: 'RH0000000001',
         passportNumber: 'X9876543',
         gender: 'FEMALE',
         dateOfBirth: '1979-09-09',

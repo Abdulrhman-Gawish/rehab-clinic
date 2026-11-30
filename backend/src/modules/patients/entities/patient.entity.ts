@@ -47,9 +47,11 @@ export const PATIENT_NAME_SEARCH_KEY = 'patient_name_search_key';
   'chk_patients_one_id_document',
   'national_id IS NULL OR passport_number IS NULL',
 )
+// RH + 6 digits + 4-digit sequence, or the first form (RH + 4 + 4) of the
+// codes given before.
 @Check(
   'chk_patients_patient_code',
-  `patient_code IS NULL OR patient_code ~ '^RH[0-9]{8}$'`,
+  `patient_code IS NULL OR patient_code ~ '^RH([0-9]{8}|[0-9]{10})$'`,
 )
 // GIN trigram index on patient_name_search_key(name), written by hand in the
 // migration.
@@ -66,10 +68,12 @@ export class Patient extends BaseEntity {
   @Column({ type: 'varchar', length: 20 })
   phone: string;
 
-  // RH + the National ID's first 4 digits (0000 for a passport) + a 4-digit
+  // RH + the National ID's first 6 digits (000000 for a passport) + a 4-digit
   // sequence per those digits. Assigned once, when the identity document is
   // first recorded, and never changed (even if the document is corrected).
-  @Column({ type: 'varchar', length: 10, nullable: true })
+  // Codes given before the 6-digit form have 4 digits there (RH + 4 + 4) and
+  // keep them.
+  @Column({ type: 'varchar', length: 12, nullable: true })
   patientCode: string | null;
 
   // Egyptian National ID, 14 digits. At most one of nationalId and
