@@ -178,9 +178,11 @@ export function ChoiceCard({ checked, onChange, name, type = 'radio', disabled, 
 }
 
 /** Toggle chip for filters (several can be on). */
-export function FilterChip({ pressed, onClick, icon, children }: { pressed: boolean; onClick: () => void; icon?: IconName; children: ReactNode }) {
+export function FilterChip({ pressed, onClick, icon, title, children }: {
+  pressed: boolean; onClick: () => void; icon?: IconName; title?: string; children: ReactNode;
+}) {
   return (
-    <button type="button" className="filter-chip" aria-pressed={pressed} onClick={onClick}>
+    <button type="button" className="filter-chip" aria-pressed={pressed} onClick={onClick} title={title}>
       {pressed ? <Icon name="check" /> : icon && <Icon name={icon} />}{children}
     </button>
   );

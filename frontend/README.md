@@ -234,6 +234,11 @@ npm run start:dev
    - **Overview**: counts, balance, next appointment, last visit, doctors seen, notes still to write.
    - **Medical & clinical** (owner, doctors): medical info, then the notes and the attachments, each with its own
      pages (10 per page). The owner has no **Appointments** tab (reception and doctors do).
+     - **Visit type** chips (Examination, Follow-up, Session; "Type not set" only when the patient has such records)
+       between the medical info and the records: several can be on, none = all. Each chip shows how many notes and
+       files that type has (hover for the split). They narrow the notes and the attachments (kept in the URL, e.g.
+       `?tab=clinical&type=EXAMINATION`); the medical info is for every visit. Each file shows its visit's type; files
+       not linked to a visit show only with all types (the attachments card says how many).
    - **Timeline**: filter by type or dates, and use **Load more**.
    - Log in as a doctor to see that billing events and the balance disappear; as reception, the clinical events.
 9. **Packages**:

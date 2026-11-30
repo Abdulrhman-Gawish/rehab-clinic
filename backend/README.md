@@ -690,13 +690,19 @@ A DRAFT note is visible to **its author** and, read-only, to the **OWNER** (revi
 - `GET /patients/:id/clinical-history?page=&limit=` returns `{ medicalInfo, notes, attachments }`.
   - `notes` holds the patient's **SIGNED** notes from every doctor, newest visit first, paginated. Each has the doctor's name, visit date, service, `type`, every field, `status`, addenda and the visit's attachments. For the **OWNER** it also holds the DRAFT notes (read-only).
   - `attachments` lists all of the patient's attachments, newest first; each has its `visitId`.
-- `GET /patients/:id/clinical-notes?page=&limit=` returns the same `notes` page on its own (`{ items, meta }`), with the
+- `GET /patients/:id/clinical-notes?page=&limit=&type=` returns the same `notes` page on its own (`{ items, meta }`), with the
   same visibility rules. The patient page pages through notes and attachments separately with it and the attachments list.
+- **Visit type filter**: `type` (repeat it or comma-separate: `EXAMINATION`, `FOLLOW_UP`, `SESSION`, or `NONE` = type
+  not set) keeps the notes, or the attachments, of visits of those types. A visit's type is its appointment's, or a
+  walk-in's own, as it is now (a change at reception moves its records). An attachment not linked to a visit matches no
+  type. `GET /patients/:id/clinical-type-counts` returns `{ notes, attachments, unlinkedAttachments }`, each of the
+  first two `{ EXAMINATION, FOLLOW_UP, SESSION, NONE }`: what those lists hold per type for the caller (doctors count
+  SIGNED notes only). Same read rule as the lists.
 
 **Attachments** (`patient_attachments`):
 - `POST /patients/:id/attachments` (multipart: `file`, `title`, optional `visitId` of one of the patient's visits) is allowed for doctors with access and the OWNER.
 - Files follow the same rules as expense receipts: JPG, PNG, WEBP or PDF, at most 5 MB (413), and the type is checked by magic bytes (`UNSUPPORTED_FILE_TYPE`). They are stored by `FileStorage` and never served publicly. A failed transaction removes the uploaded file (see "File storage and failed transactions" under `expenses`).
-- `GET /patients/:id/attachments?page=&limit=&visitId=` lists them, newest first, paginated (`{ items, meta }`); with `visitId`, only those linked to that visit (an examination note's attachments). `GET /attachments/:id/file` streams one. Both follow the read rule above.
+- `GET /patients/:id/attachments?page=&limit=&visitId=&type=` lists them, newest first, paginated (`{ items, meta }`); with `visitId`, only those linked to that visit (an examination note's attachments); with `type`, see the visit type filter above. Each attachment has `visitId` and `visitType` (the linked visit's type; null when not linked or not set). `GET /attachments/:id/file` streams one. Both follow the read rule above.
 
 Every write is audited in the same transaction (`CLINICAL_NOTE_*`, `PATIENT_MEDICAL_INFO_UPDATED`, `PATIENT_ATTACHMENT_UPLOADED`).
 

@@ -31,6 +31,7 @@ import type {
   AttachmentUploadDto,
 } from './dto/clinical.dto.js';
 import { PatientAttachment } from './entities/patient-attachment.entity.js';
+import { whereVisitType } from './visit-type-filter.js';
 
 export interface AttachmentFile extends StoredFile {
   mimeType: string;
@@ -79,7 +80,7 @@ export class PatientAttachmentsService {
       .getRepository(PatientAttachment)
       .findOneOrFail({
         where: { id: attachment.id },
-        relations: { uploadedBy: true },
+        relations: { uploadedBy: true, visit: { appointment: true } },
       });
     return toAttachment(withUser, (d) => this.time.toIso(d));
   }
@@ -136,15 +137,26 @@ export class PatientAttachmentsService {
     user: AuthenticatedUser,
   ): Promise<Paginated<AttachmentResponseDto>> {
     await this.access.assertCanAccessPatient(user, patientId);
-    const [rows, total] = await this.dataSource
+    const qb = this.dataSource
       .getRepository(PatientAttachment)
-      .findAndCount({
-        where: { patientId, ...(query.visitId && { visitId: query.visitId }) },
-        relations: { uploadedBy: true },
-        order: { createdAt: 'DESC', id: 'DESC' },
-        skip: query.skip,
-        take: query.limit,
-      });
+      .createQueryBuilder('attachment')
+      .innerJoinAndSelect('attachment.uploadedBy', 'uploadedBy')
+      .leftJoinAndSelect('attachment.visit', 'visit')
+      .leftJoinAndSelect('visit.appointment', 'appointment')
+      .where('attachment.patientId = :patientId', { patientId })
+      .orderBy('attachment.createdAt', 'DESC')
+      .addOrderBy('attachment.id', 'DESC')
+      .skip(query.skip)
+      .take(query.limit);
+    if (query.visitId) {
+      qb.andWhere('attachment.visitId = :visitId', { visitId: query.visitId });
+    }
+    if (query.type?.length) {
+      // Only files linked to a visit have a type.
+      qb.andWhere('visit.id IS NOT NULL');
+      whereVisitType(qb, query.type, 'visit', 'appointment');
+    }
+    const [rows, total] = await qb.getManyAndCount();
     return toPaginated(
       rows.map((row) => toAttachment(row, (d) => this.time.toIso(d))),
       total,
