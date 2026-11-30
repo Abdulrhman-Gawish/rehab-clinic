@@ -58,6 +58,14 @@ function addMonths(month: string, n: number): string {
 const sum = (values: string[]) => values.reduce((a, v) => a + Number(v), 0).toFixed(2);
 const isMonth = (v: string | null): v is string => !!v && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 
+/** The overview's pay type, the amounts being in their own columns: "Fixed + commission per session", "Fixed salary only". */
+function payKind(t: ReturnType<typeof useI18n>['t'], fixed: string, mode: Mode): string {
+  const ts = t.salaries;
+  if (mode === 'NONE') return ts.kindFixedOnly;
+  const modeText = label(t.enums.SalaryCommissionMode, mode).toLowerCase();
+  return Number(fixed) > 0 ? ts.kindFixedPlus(modeText) : ts.commissionOnly(modeText);
+}
+
 /** "Fixed 8,000 + commission per session", "Commission only, per service", "No terms set". */
 function payText(t: ReturnType<typeof useI18n>['t'], hasTerms: boolean, fixed: string, mode: Mode | null): string {
   const ts = t.salaries;
@@ -167,7 +175,7 @@ function Overview({ rows, month, onOpen }: { rows: OverviewRow[] | undefined; mo
       <Table
         caption={ts.overview}
         head={<>
-          <th>{c.doctor}</th><th>{c.pay}</th><th className="num">{c.sessions}</th><th className="num">{c.commission}</th>
+          <th>{c.doctor}</th><th>{c.pay}</th><th className="num">{c.fixed}</th><th className="num">{c.commission}</th>
           <th className="num">{c.earned}</th><th className="num">{c.paid}</th><th className="num">{c.remaining}</th>
           <th className="actions"><span className="visually-hidden">{t.ui.actions}</span></th>
         </>}
@@ -175,8 +183,13 @@ function Overview({ rows, month, onOpen }: { rows: OverviewRow[] | undefined; mo
         empty={<EmptyState compact icon="stethoscope" title={ts.noDoctors} />}
         foot={rows.length > 1 && (
           <tr>
-            <th scope="row" colSpan={3}>{ts.total}</th>
-            <td className="num">{fmtMoney(sum(rows.map((r) => r.commissionTotal)))}</td>
+            <th scope="row" colSpan={2}>{ts.total}</th>
+            <td className="num">{fmtMoney(sum(rows.map((r) => r.fixedSalary)))}</td>
+            <td className="num">
+              <CellText sub={ts.sessionsCount(fmtNumber(rows.reduce((n, r) => n + r.sessionCount, 0)))}>
+                {fmtMoney(sum(rows.map((r) => r.commissionTotal)))}
+              </CellText>
+            </td>
             <td className="num">{fmtMoney(sum(rows.map((r) => r.earned)))}</td>
             <td className="num">{fmtMoney(sum(rows.map((r) => r.paid)))}</td>
             <td className="num">{fmtMoney(sum(rows.map((r) => r.remaining)))}</td>
@@ -187,10 +200,12 @@ function Overview({ rows, month, onOpen }: { rows: OverviewRow[] | undefined; mo
         {rows.map((r) => (
           <tr key={r.doctor.id} className={r.isActive ? undefined : 'is-muted'}>
             <td><Button variant="link" onClick={() => onOpen(r.doctor.id)}>{r.doctor.name}</Button></td>
-            <td>{r.hasTerms ? payText(t, true, r.fixedSalary, r.commissionMode) : <Badge tone="warning">{ts.noTerms}</Badge>}</td>
-            <td className="num">{fmtNumber(r.sessionCount)}</td>
-            <td className="num">{fmtMoney(r.commissionTotal)}</td>
-            <td className="num"><strong>{fmtMoney(r.earned)}</strong></td>
+            <td>{r.hasTerms && r.commissionMode ? payKind(t, r.fixedSalary, r.commissionMode) : <Badge tone="warning">{ts.noTerms}</Badge>}</td>
+            <td className="num"><Amount value={r.fixedSalary} /></td>
+            <td className="num">
+              <CellText sub={ts.sessionsCount(fmtNumber(r.sessionCount))}><Amount value={r.commissionTotal} /></CellText>
+            </td>
+            <td className="num" title={ts.earnedOf(fmtMoney(r.fixedSalary), fmtMoney(r.commissionTotal))}><strong>{fmtMoney(r.earned)}</strong></td>
             <td className="num">{fmtMoney(r.paid)}</td>
             <td className="num"><Remaining value={r.remaining} /></td>
             <td className="actions"><Button size="sm" variant="outline" iconEnd="chevron-right" onClick={() => onOpen(r.doctor.id)}>{ts.open}</Button></td>
@@ -199,6 +214,11 @@ function Overview({ rows, month, onOpen }: { rows: OverviewRow[] | undefined; mo
       </Table>
     </Card>
   );
+}
+
+/** A part of the pay: muted when it is zero, so the parts that make up a doctor's pay stand out. */
+function Amount({ value }: { value: string }) {
+  return Number(value) === 0 ? <span className="text-muted">{fmtMoney(value)}</span> : <>{fmtMoney(value)}</>;
 }
 
 function Remaining({ value }: { value: string }) {
@@ -264,7 +284,7 @@ function DoctorSalary({ doctorId, month, tick, onChange }: { doctorId: string; m
           <Totals>
             <TotalsRow label={ts.fixed} value={fmtMoney(s.fixedSalary)} />
             <TotalsRow label={ts.commissionTotal(fmtNumber(s.sessionCount))} value={fmtMoney(s.commissionTotal)} />
-            <TotalsRow label={ts.earned} value={fmtMoney(s.earned)} strong />
+            <TotalsRow label={ts.earnedSum} value={fmtMoney(s.earned)} strong />
             <TotalsRow label={ts.paid} value={fmtMoney(s.paid, true)} />
             <TotalsRow label={Number(s.remaining) < 0 ? ts.overpaid : ts.remaining} value={fmtMoney(String(Math.abs(Number(s.remaining))))} strong />
           </Totals>

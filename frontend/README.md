@@ -263,7 +263,8 @@ npm run start:dev
       service and package. Past visits and invoices keep the name. It is refused (`DOCTOR_HAS_APPOINTMENTS`) while
       they have pending or confirmed appointments from today on; cancel or move those first.
 12. **Owner → Salaries** (`/owner/salaries`): a month picker and a doctor dropdown. Without a doctor: every doctor's
-    pay type, sessions, commission, earned, paid and remaining, with totals. Pick a doctor (dropdown or **Open**):
+    pay type, fixed salary, commission (with the session count), earned (= fixed salary + commission; hover it for the
+    two parts), paid and remaining, with totals. A zero part is muted. Pick a doctor (dropdown or **Open**):
     - **Salary terms** → **Set terms**: applies from a month, fixed monthly salary (0 = commission only), commission
       none / per session (one rate) / per service (a rate per service, "None" = no commission), each a fixed amount or a
       percentage. Earlier versions are listed; a month that has a payment can't get new terms.
