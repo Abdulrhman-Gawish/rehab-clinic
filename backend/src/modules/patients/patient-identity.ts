@@ -4,12 +4,17 @@ import { Gender } from '../../common/enums/gender.enum.js';
 import { toAsciiDigits } from '../../common/utils/phone.util.js';
 
 export const PATIENT_CODE_PREFIX = 'RH';
+// How many of the National ID's first digits a code takes: century, birth
+// year, month and the first digit of the day (29004121234567 -> 290041).
+export const CODE_DIGITS_LENGTH = 6;
 // The code digits of a patient identified by a passport (non-Egyptian): a
 // National ID always starts with 2 or 3, so they never collide.
-export const PASSPORT_CODE_DIGITS = '0000';
+export const PASSPORT_CODE_DIGITS = '000000';
 export const MAX_CODE_SEQUENCE = 9999;
-// RH + 4 digits + 4-digit sequence.
-export const PATIENT_CODE_PATTERN = /^RH\d{8}$/;
+// RH + 6 digits + 4-digit sequence (RH2900410001). Codes given before that
+// keep their first form, RH + 4 digits + 4-digit sequence (RH29000001): a
+// code never changes, so both are recognised.
+export const PATIENT_CODE_PATTERN = /^RH(?:\d{8}|\d{10})$/;
 export const NATIONAL_ID_PATTERN = /^[23]\d{13}$/;
 export const PASSPORT_PATTERN = /^[A-Z0-9]{5,20}$/;
 
@@ -59,14 +64,18 @@ export function parseNationalId(
   };
 }
 
-/** The 4 code digits: the National ID's first 4, or 0000 for a passport. */
+/** The 6 code digits: the National ID's first 6, or 000000 for a passport. */
 export function codeDigits(nationalId: string | null): string {
-  return nationalId ? nationalId.slice(0, 4) : PASSPORT_CODE_DIGITS;
+  return nationalId
+    ? nationalId.slice(0, CODE_DIGITS_LENGTH)
+    : PASSPORT_CODE_DIGITS;
 }
 
-/** RH + the 4 code digits + the sequence on 4 digits (1..9999). */
+/** RH + the 6 code digits + the sequence on 4 digits (1..9999). */
 export function formatPatientCode(digits: string, sequence: number): string {
-  if (!/^\d{4}$/.test(digits)) throw new Error(`Invalid code digits ${digits}`);
+  if (digits.length !== CODE_DIGITS_LENGTH || !/^\d+$/.test(digits)) {
+    throw new Error(`Invalid code digits ${digits}`);
+  }
   if (
     !Number.isInteger(sequence) ||
     sequence < 1 ||

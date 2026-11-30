@@ -228,7 +228,18 @@ export class PatientsService {
       .skip(query.skip)
       .take(query.limit);
 
-    if (query.search) {
+    const code = query.search ? normalizePassport(query.search) : '';
+    if (PATIENT_CODE_PATTERN.test(code)) {
+      // A whole patient code: that patient only. Its digits would also match
+      // phone numbers (RH0000000001 -> "1"), and no name looks like it. A
+      // passport number can have the same shape (desk only).
+      const conditions = ['patient.patientCode = :code'];
+      if (byDocument) conditions.push('patient.passportNumber = :code');
+      qb.where(`(${conditions.join(' OR ')})`, { code }).orderBy(
+        'patient.name',
+        'ASC',
+      );
+    } else if (query.search) {
       // Name and search text go through the same SQL normalization (Arabic
       // alef/yeh/teh marbuta variants, tatweel, diacritics; lowercase), which
       // idx_patients_name_search_trgm indexes. Stored names are unchanged.
@@ -239,12 +250,7 @@ export class PatientsService {
         name: `%${escapeLike(query.search)}%`,
       };
 
-      // A patient code, National ID or passport number: exact match.
-      const code = normalizePassport(query.search);
-      if (PATIENT_CODE_PATTERN.test(code)) {
-        conditions.push('patient.patientCode = :code');
-        params.code = code;
-      }
+      // A National ID or passport number: exact match.
       const nationalId = normalizeNationalId(query.search);
       if (byDocument && /^\d{14}$/.test(nationalId)) {
         conditions.push('patient.nationalId = :nationalId');
