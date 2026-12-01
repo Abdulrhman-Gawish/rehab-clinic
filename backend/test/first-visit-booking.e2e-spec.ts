@@ -105,15 +105,19 @@ describe('First visit: the examination is the only service booked online (e2e)',
     });
 
   describe('POST /public/appointments/first-visit', () => {
-    it('true until the phone has attended a visit; it says nothing else', async () => {
+    it('registered once the phone has a patient, a first visit until it attended; nothing else', async () => {
       // Unknown phone.
       const unknown = await firstVisit('01012345678').expect(200);
-      expect(unknown.body).toEqual({ firstVisit: true });
+      expect(unknown.body).toEqual({
+        registered: false,
+        firstName: null,
+        firstVisit: true,
+      });
 
       // Known, but never came (booked only, or an undone attendance).
       const known = await insertPatient(
         ctx.dataSource,
-        'Sara',
+        'Sara Ali Hassan',
         '+201011111111',
       );
       await insertAppointment(ctx.dataSource, {
@@ -123,7 +127,10 @@ describe('First visit: the examination is the only service booked online (e2e)',
         startAt: new Date(at('09:00', '2026-10-01')),
       });
       await visitOf(known.id, VisitStatus.VOIDED);
+      // Only the saved first name, never the full name.
       expect((await firstVisit('01011111111').expect(200)).body).toEqual({
+        registered: true,
+        firstName: 'Sara',
         firstVisit: true,
       });
 
@@ -131,9 +138,23 @@ describe('First visit: the examination is the only service booked online (e2e)',
       await visitOf(known.id);
       for (const phone of ['01011111111', '+201011111111', '0101 111 1111']) {
         expect((await firstVisit(phone).expect(200)).body).toEqual({
+          registered: true,
+          firstName: 'Sara',
           firstVisit: false,
         });
       }
+    });
+
+    it('a compound first name is given whole', async () => {
+      await insertPatient(
+        ctx.dataSource,
+        'عبد الرحمن محمد علي',
+        '+201022222222',
+      );
+      expect((await firstVisit('01022222222').expect(200)).body).toMatchObject({
+        registered: true,
+        firstName: 'عبد الرحمن',
+      });
     });
 
     it('validates the phone', async () => {
@@ -190,6 +211,55 @@ describe('First visit: the examination is the only service booked online (e2e)',
         ).type;
       expect(await typeOf(physio.body.referenceCode)).toBeNull();
       expect(await typeOf(exam.body.referenceCode)).toBe('EXAMINATION');
+    });
+
+    it('a registered phone books on its patient record: no second patient, never renamed', async () => {
+      const omar = await insertPatient(
+        ctx.dataSource,
+        'Omar Online',
+        '+201012345678',
+      );
+      await visitOf(omar.id);
+
+      const res = await book({
+        name: 'Someone Else',
+        phone: '+20 101 234 5678',
+      }).expect(201);
+
+      const patients = await ctx.dataSource.getRepository(Patient).find();
+      expect(patients).toHaveLength(1);
+      expect(patients[0]).toMatchObject({ id: omar.id, name: 'Omar Online' });
+      const stored = await ctx.dataSource
+        .getRepository(Appointment)
+        .findOneByOrFail({ referenceCode: res.body.referenceCode });
+      // Reception sees the typed name as the booked name.
+      expect(stored).toMatchObject({
+        patientId: omar.id,
+        bookedName: 'Someone Else',
+      });
+    });
+
+    it('parallel bookings of a new phone make one patient', async () => {
+      const [a, b] = await Promise.all([
+        book({ name: 'Omar Online', serviceId: examId }),
+        book({
+          name: 'Omar O',
+          phone: '0101 234 5678',
+          serviceId: examId,
+          startAt: at('12:00'),
+        }),
+      ]);
+      expect([a.status, b.status]).toEqual([201, 201]);
+
+      const patients = await ctx.dataSource.getRepository(Patient).find();
+      expect(patients).toHaveLength(1);
+      const appointments = await ctx.dataSource
+        .getRepository(Appointment)
+        .find();
+      expect(appointments.map((x) => x.patientId)).toEqual([
+        patients[0].id,
+        patients[0].id,
+      ]);
     });
 
     it('reception books any service for anyone (the rule is for the website only)', async () => {

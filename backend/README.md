@@ -208,7 +208,8 @@ Doctors have no access to billing or expenses. Receptionists have no access to c
 Errors always have this shape:
 
 ```json
-{ "statusCode": 409, "error": "Conflict", "message": "A patient with this phone number already exists",
+{ "statusCode": 409, "error": "Conflict", "code": "PATIENT_PHONE_TAKEN",
+  "message": "This mobile number is already registered to a patient",
   "details": { "patientId": "…" }, "path": "/api/v1/patients", "timestamp": "2026-10-29T10:00:00.000Z" }
 ```
 
@@ -370,7 +371,7 @@ The backend is language-neutral: it never translates. Every UI text, status labe
   - Stores the number as `+201XXXXXXXXX`.
   - Only 010/011/012/015 mobiles are valid.
 - Normalization happens in the DTO (before validation) **and again** in the service.
-- Uniqueness is enforced by the DB constraint `uq_patients_phone`. A violation becomes `409` with `details.patientId` of the existing patient. This also applies when a PATCH changes the phone.
+- **One mobile number, one patient.** Uniqueness is enforced by the DB constraint `uq_patients_phone` (concurrent requests included), and `chk_patients_phone` accepts only the normalized `+201XXXXXXXXX`, so one number can't be stored twice in two spellings. A violation becomes `409 PATIENT_PHONE_TAKEN` with `details.patientId` of the existing patient. This also applies when a PATCH changes the phone.
 - `GET /patients?search=` matches part of the name or the phone in any format. Name matching goes through the SQL function `patient_name_search_key` on both sides (indexed by `idx_patients_name_search_trgm`): it ignores case, Arabic diacritics and tatweel, and treats أ/إ/آ/ٱ as ا, ى as ي and ة as ه, so "احمد" finds "أحمد" and "فاطمه" finds "فاطمة". Stored names are never changed. `GET /patients/lookup?phone=` finds an exact number: `{ patient }`, with `patient: null` when the phone is unknown (the normal case at the desk). `PATCH` changes are audited with old and new values.
 - `PatientsService.findOrCreateByPhone({ name, phone, source, createdBy? }, manager?)` is used by public booking, reception booking and walk-ins:
   - Race-safe: `INSERT … ON CONFLICT (phone) DO NOTHING`, then `SELECT`.
@@ -440,7 +441,7 @@ The backend is language-neutral: it never translates. Every UI text, status labe
 
 The response is exactly `{ referenceCode, doctorName, serviceName, startAt, endAt, status, packageName }`: no patient id or patient data.
 
-**First step of the website booking** (`POST /public/appointments/first-visit { phone }`, `@Public`, 200): `{ firstVisit }`, true when the phone has never attended a visit (unknown, or booked but never came). The website then shows only the examination service (`isExamination` in `GET /public/doctors`). The phone goes in the body, never in a URL, and nothing else about the patient is returned. Throttled at 10 requests per 15 minutes per IP. It necessarily tells whether a phone has attended the clinic; the throttle keeps it from being used to test many numbers.
+**First step of the website booking** (`POST /public/appointments/first-visit { phone }`, `@Public`, 200): `{ registered, firstName, firstVisit }`. `registered` is true when the mobile number already belongs to a patient: the website says so with `firstName`, that patient's **saved** first name (`firstNameOf()`: the first word, or a compound first name such as عبد الرحمن / Abdel Rahman; `null` when not registered), and the booking goes on that patient record (no second patient; the stored name is kept and reception sees the typed name as the booked name). `firstVisit` is true when the phone has never attended a visit (unknown, or booked but never came); the website then shows only the examination service (`isExamination` in `GET /public/doctors`). The phone goes in the body, never in a URL, and nothing else about the patient (never the full name) is returned. Throttled at 10 requests per 15 minutes per IP. It necessarily tells whether a phone is registered at the clinic, and under which first name; the throttle keeps it from being used to test many numbers.
 
 The optional `utm: { source, medium, campaign, content, term }` (the `utm_*` of the link the patient came from, at most 100 characters each, blank = absent) is stored on the appointment (`appointments.utm_*`) for the campaign report, and a reschedule copies it. Nothing else about the visitor is stored. It never creates or changes the acquisition sources reception records (see `acquisition`).
 

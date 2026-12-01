@@ -32,6 +32,9 @@ export const PATIENT_NAME_SEARCH_KEY = 'patient_name_search_key';
 // clinic code (RH...). Each of the four is unique.
 @Entity('patients')
 @Unique(PATIENT_PHONE_UNIQUE, ['phone'])
+// Only the normalized form (EGYPTIAN_MOBILE_E164), so one number can't be
+// stored twice in two spellings (010..., +2010...) past the unique constraint.
+@Check('chk_patients_phone', `phone ~ '^\\+201[0125][0-9]{8}$'`)
 @Unique(PATIENT_CODE_UNIQUE, ['patientCode'])
 @Unique(PATIENT_NATIONAL_ID_UNIQUE, ['nationalId'])
 @Unique(PATIENT_PASSPORT_UNIQUE, ['passportNumber'])

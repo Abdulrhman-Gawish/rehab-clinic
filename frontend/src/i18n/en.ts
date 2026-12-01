@@ -229,6 +229,7 @@ export const en = {
       NATIONAL_ID_INVALID: 'This is not a valid Egyptian National ID (check the century and the birth date).',
       NATIONAL_ID_MISMATCH: 'The date of birth or gender does not match the National ID.',
       ID_DOCUMENT_TAKEN: 'Another patient already has this National ID or passport number.',
+      PATIENT_PHONE_TAKEN: 'This mobile number is already registered to a patient. Use the existing patient record.',
       PATIENT_IDENTITY_LOCKED: 'This patient already has a code: only the owner can change the identity document.',
       PATIENT_CODE_EXHAUSTED: 'No patient code is left for these National ID digits. Contact the owner.',
     } as Record<string, string>,

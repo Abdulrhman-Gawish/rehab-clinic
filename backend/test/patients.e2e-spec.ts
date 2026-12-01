@@ -95,7 +95,8 @@ describe('Patients (e2e)', () => {
         expect(res.body).toMatchObject({
           statusCode: 409,
           error: 'Conflict',
-          message: 'A patient with this phone number already exists',
+          code: 'PATIENT_PHONE_TAKEN',
+          message: 'This mobile number is already registered to a patient',
           details: { patientId: first.body.id },
         });
         expect(await countPatients()).toBe(1);
@@ -127,7 +128,34 @@ describe('Patients (e2e)', () => {
       expect([a.status, b.status].sort()).toEqual([201, 409]);
       const winner = a.status === 201 ? a : b;
       const loser = a.status === 201 ? b : a;
+      expect(loser.body.code).toBe('PATIENT_PHONE_TAKEN');
       expect(loser.body.details).toEqual({ patientId: winner.body.id });
+      expect(await countPatients()).toBe(1);
+    });
+
+    it('the database keeps one patient per number, in one spelling only', async () => {
+      const insert = (phone: string) =>
+        ctx.dataSource.query(
+          `INSERT INTO patients (name, phone, created_source) VALUES ('X Y', $1, 'RECEPTION')`,
+          [phone],
+        );
+      await insert('+201012345678');
+      // Same number again (bypassing the app): the unique constraint.
+      await expect(insert('+201012345678')).rejects.toMatchObject({
+        code: '23505',
+        constraint: 'uq_patients_phone',
+      });
+      // The same number spelled differently would get past it: the CHECK.
+      for (const phone of [
+        '01012345678',
+        '00201012345678',
+        '+20 101 234 5678',
+      ]) {
+        await expect(insert(phone)).rejects.toMatchObject({
+          code: '23514',
+          constraint: 'chk_patients_phone',
+        });
+      }
       expect(await countPatients()).toBe(1);
     });
   });
@@ -404,6 +432,7 @@ describe('Patients (e2e)', () => {
         .set('Authorization', bearer(receptionist))
         .send({ phone: '+201012345678' })
         .expect(409);
+      expect(res.body.code).toBe('PATIENT_PHONE_TAKEN');
       expect(res.body.details).toEqual({ patientId: a.body.id });
 
       const unchanged = await ctx.dataSource

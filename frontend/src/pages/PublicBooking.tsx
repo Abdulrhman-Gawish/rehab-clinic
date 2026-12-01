@@ -1,5 +1,6 @@
 // Public booking (no login): name and phone -> doctor -> service or package -> date and time -> confirm -> reference
-// code. A phone that has never attended a visit (asked after the first step) books the examination service only.
+// code. The first step asks the server about the phone: a registered number books on its existing patient record (one
+// number, one patient; the visitor is told), and a phone that has never attended a visit books the examination only.
 // Nothing is paid online. A picked package is only a request: reception sells it at the desk. The appointment type
 // is not asked here: the examination is booked as one, any other service gets it from reception at check-in.
 import { useState, type FormEvent } from 'react';
@@ -43,6 +44,9 @@ function campaignTags(search: string): Utm | undefined {
   }
 }
 
+/** POST /public/appointments/first-visit: what the website may know about a phone (of the patient, the first name only). */
+interface PhoneStatus { registered: boolean; firstName: string | null; firstVisit: boolean }
+
 // The steps, in order.
 const DETAILS = 0;
 const DOCTOR = 1;
@@ -61,7 +65,13 @@ export function PublicBooking() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   // From the details step (null: not asked yet, or the phone changed since). A first visit books the examination only.
-  const [firstVisit, setFirstVisit] = useState<boolean | null>(null);
+  const [phoneStatus, setPhoneStatus] = useState<PhoneStatus | null>(null);
+  const firstVisit = phoneStatus?.firstVisit;
+  // A registered number: the saved patient's first name (not the name typed), so the visitor recognizes the record.
+  const registeredAs = phoneStatus?.registered ? phoneStatus.firstName : null;
+  // "Change number" (registered notice) goes back to the details with the phone field focused.
+  const [focusPhone, setFocusPhone] = useState(false);
+  const changePhone = () => { setFocusPhone(true); setStep(DETAILS); };
   const [checking, setChecking] = useState(false);
   const [doctorId, setDoctorId] = useState('');
   const [serviceId, setServiceId] = useState('');
@@ -93,7 +103,7 @@ export function PublicBooking() {
   );
   const steps = [tb.steps.details, tb.steps.doctor, tb.steps.service, tb.steps.time, tb.steps.confirm];
   // Nothing past the details until they are sent, and each step needs the choices before it.
-  const current = firstVisit === null ? DETAILS
+  const current = phoneStatus === null ? DETAILS
     : step >= CONFIRM && !(startAt && service) ? TIME
     : step >= TIME && !service ? SERVICE
     : step >= SERVICE && !doctor ? DOCTOR
@@ -105,8 +115,7 @@ export function PublicBooking() {
     if (checking) return;
     setChecking(true);
     const ok = await act(async () => {
-      const res = await api<{ firstVisit: boolean }>('POST', '/public/appointments/first-visit', { phone }, { noAuth: true });
-      setFirstVisit(res.firstVisit);
+      setPhoneStatus(await api<PhoneStatus>('POST', '/public/appointments/first-visit', { phone }, { noAuth: true }));
     });
     setChecking(false);
     if (ok) setStep(DOCTOR);
@@ -177,8 +186,8 @@ export function PublicBooking() {
                   <span className="input-wrap">
                     <Icon name="phone" />
                     <Input
-                      type="tel" dir="ltr" inputMode="tel" autoComplete="tel" required value={phone}
-                      onChange={(e) => { setPhone(e.target.value); setFirstVisit(null); }}
+                      type="tel" dir="ltr" inputMode="tel" autoComplete="tel" required value={phone} autoFocus={focusPhone}
+                      onChange={(e) => { setPhone(e.target.value); setPhoneStatus(null); }}
                     />
                   </span>
                 </Field>
@@ -196,6 +205,14 @@ export function PublicBooking() {
         {current === DOCTOR && (
           <Card variant="marketing">
             <h2 className="booking__step-title">{tb.doctorTitle}</h2>
+            {registeredAs && (
+              <Alert
+                className="booking__notice" tone="info" icon="user-check" title={tb.registeredTitle(registeredAs)}
+                actions={<Button size="sm" variant="ghost" icon="phone" onClick={changePhone}>{tb.changePhone}</Button>}
+              >
+                {tb.registeredText}
+              </Alert>
+            )}
             {!doctors ? <Loading /> : bookable.length === 0 ? <EmptyState icon="stethoscope" title={tb.noDoctors} /> : (
               <div className="choice-grid">
                 {bookable.map((d) => (
@@ -225,7 +242,7 @@ export function PublicBooking() {
           <Card variant="marketing">
             <h2 className="booking__step-title">{tb.serviceTitle}</h2>
             {firstVisit && (
-              <Alert className="booking__first-visit" tone="info" icon="stethoscope" title={tb.firstVisitTitle}>{tb.firstVisitText}</Alert>
+              <Alert className="booking__notice" tone="info" icon="stethoscope" title={tb.firstVisitTitle}>{tb.firstVisitText}</Alert>
             )}
             <h3 className="booking__group-title"><Icon name="clipboard-check" />{tb.singleSessions}</h3>
             <div className="choice-grid">
@@ -303,7 +320,12 @@ export function PublicBooking() {
             <form className="stack" onSubmit={book}>
               <DescriptionList columns={2} items={[
                 [tb.summaryName, name],
-                [tb.summaryPhone, <Ltr>{phone}</Ltr>],
+                [tb.summaryPhone, (
+                  <span className="cluster">
+                    <Ltr>{phone}</Ltr>
+                    {phoneStatus?.registered && <Badge tone="success" icon="user-check">{tb.registered}</Badge>}
+                  </span>
+                )],
                 [tb.summaryDoctor, doctor?.name],
                 pkg ? [tb.summaryPackage, pkg.name] : [tb.summaryService, service.name],
                 [tb.summaryTime, <>{fmtWeekday(dayOfWeek(date))} {fmtDate(date)} · {fmtTime(startAt)}</>],
