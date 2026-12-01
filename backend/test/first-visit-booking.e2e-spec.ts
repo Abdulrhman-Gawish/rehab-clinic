@@ -108,12 +108,16 @@ describe('First visit: the examination is the only service booked online (e2e)',
     it('registered once the phone has a patient, a first visit until it attended; nothing else', async () => {
       // Unknown phone.
       const unknown = await firstVisit('01012345678').expect(200);
-      expect(unknown.body).toEqual({ registered: false, firstVisit: true });
+      expect(unknown.body).toEqual({
+        registered: false,
+        firstName: null,
+        firstVisit: true,
+      });
 
       // Known, but never came (booked only, or an undone attendance).
       const known = await insertPatient(
         ctx.dataSource,
-        'Sara',
+        'Sara Ali Hassan',
         '+201011111111',
       );
       await insertAppointment(ctx.dataSource, {
@@ -123,8 +127,10 @@ describe('First visit: the examination is the only service booked online (e2e)',
         startAt: new Date(at('09:00', '2026-10-01')),
       });
       await visitOf(known.id, VisitStatus.VOIDED);
+      // Only the saved first name, never the full name.
       expect((await firstVisit('01011111111').expect(200)).body).toEqual({
         registered: true,
+        firstName: 'Sara',
         firstVisit: true,
       });
 
@@ -133,9 +139,22 @@ describe('First visit: the examination is the only service booked online (e2e)',
       for (const phone of ['01011111111', '+201011111111', '0101 111 1111']) {
         expect((await firstVisit(phone).expect(200)).body).toEqual({
           registered: true,
+          firstName: 'Sara',
           firstVisit: false,
         });
       }
+    });
+
+    it('a compound first name is given whole', async () => {
+      await insertPatient(
+        ctx.dataSource,
+        'عبد الرحمن محمد علي',
+        '+201022222222',
+      );
+      expect((await firstVisit('01022222222').expect(200)).body).toMatchObject({
+        registered: true,
+        firstName: 'عبد الرحمن',
+      });
     });
 
     it('validates the phone', async () => {

@@ -81,7 +81,7 @@ export class PublicBookingController {
     summary:
       'First step of the website booking: is this phone registered, is this a first visit?',
     description:
-      'registered: true when the mobile number already belongs to a patient; the booking then goes on that patient record (one number, one patient). firstVisit: true when the phone has never attended a visit at the clinic; then only the examination service can be booked online. The phone goes in the body (never in a URL), and the answer says nothing else about the patient (never the name). 10 per 15 minutes per IP.',
+      "registered: true when the mobile number already belongs to a patient; the booking then goes on that patient record (one number, one patient). firstName: that patient's saved first name, so the visitor recognizes the record (null when not registered). firstVisit: true when the phone has never attended a visit at the clinic; then only the examination service can be booked online. The phone goes in the body (never in a URL), and the answer says nothing else about the patient (never the full name). 10 per 15 minutes per IP.",
   })
   @ApiOkResponse({ type: PublicFirstVisitResponseDto })
   firstVisit(

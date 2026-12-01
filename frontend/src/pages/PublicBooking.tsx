@@ -44,8 +44,8 @@ function campaignTags(search: string): Utm | undefined {
   }
 }
 
-/** POST /public/appointments/first-visit: what the website may know about a phone (never the patient's name). */
-interface PhoneStatus { registered: boolean; firstVisit: boolean }
+/** POST /public/appointments/first-visit: what the website may know about a phone (of the patient, the first name only). */
+interface PhoneStatus { registered: boolean; firstName: string | null; firstVisit: boolean }
 
 // The steps, in order.
 const DETAILS = 0;
@@ -67,6 +67,8 @@ export function PublicBooking() {
   // From the details step (null: not asked yet, or the phone changed since). A first visit books the examination only.
   const [phoneStatus, setPhoneStatus] = useState<PhoneStatus | null>(null);
   const firstVisit = phoneStatus?.firstVisit;
+  // A registered number: the saved patient's first name (not the name typed), so the visitor recognizes the record.
+  const registeredAs = phoneStatus?.registered ? phoneStatus.firstName : null;
   // "Change number" (registered notice) goes back to the details with the phone field focused.
   const [focusPhone, setFocusPhone] = useState(false);
   const changePhone = () => { setFocusPhone(true); setStep(DETAILS); };
@@ -203,9 +205,9 @@ export function PublicBooking() {
         {current === DOCTOR && (
           <Card variant="marketing">
             <h2 className="booking__step-title">{tb.doctorTitle}</h2>
-            {phoneStatus?.registered && (
+            {registeredAs && (
               <Alert
-                className="booking__notice" tone="info" icon="user-check" title={tb.registeredTitle}
+                className="booking__notice" tone="info" icon="user-check" title={tb.registeredTitle(registeredAs)}
                 actions={<Button size="sm" variant="ghost" icon="phone" onClick={changePhone}>{tb.changePhone}</Button>}
               >
                 {tb.registeredText}

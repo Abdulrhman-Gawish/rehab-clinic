@@ -100,7 +100,7 @@ export const siteEn = {
     noFreeSlots: 'No free times on this day. Try another day.',
     detailsTitle: 'Your details',
     detailsHint: 'The clinic uses your mobile number to reach you and to find your file.',
-    registeredTitle: 'This mobile number is already registered',
+    registeredTitle: (firstName: string) => `This mobile number is already registered under the name ${firstName}.`,
     registeredText: 'Your booking will be added to your existing patient record, with the details the clinic already has.',
     changePhone: 'Change number',
     registered: 'Registered',

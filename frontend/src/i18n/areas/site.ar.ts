@@ -100,7 +100,7 @@ export const siteAr: typeof siteEn = {
     noFreeSlots: 'لا توجد مواعيد متاحة في هذا اليوم. جرّب يومًا آخر.',
     detailsTitle: 'بياناتك',
     detailsHint: 'يستخدم المركز رقم موبايلك للتواصل معك والعثور على ملفك.',
-    registeredTitle: 'رقم الموبايل هذا مسجّل لدينا بالفعل',
+    registeredTitle: (firstName: string) => `رقم الموبايل هذا مسجّل لدينا بالفعل باسم ${firstName}.`,
     registeredText: 'سيُضاف حجزك إلى ملفك الحالي في المركز، بالبيانات المسجّلة لدينا.',
     changePhone: 'تغيير الرقم',
     registered: 'مسجّل',

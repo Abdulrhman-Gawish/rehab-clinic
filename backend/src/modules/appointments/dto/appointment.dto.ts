@@ -193,13 +193,23 @@ export class PublicFirstVisitDto {
   phone: string;
 }
 
-// Nothing else about the patient (never the name) is returned.
+// Of the patient, only the first name is returned (never the full name or
+// anything else).
 export class PublicFirstVisitResponseDto {
   @ApiProperty({
     description:
       'true: this mobile number already belongs to a patient. No new patient is created: the booking goes on that patient record (its stored name is kept; the name typed is shown to reception as the booked name).',
   })
   registered: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Laila',
+    description:
+      "The registered patient's first name, from the saved record (not what was typed), so the visitor recognizes it: the first word, or both words of a compound first name such as عبد الرحمن. null when not registered.",
+  })
+  firstName: string | null;
 
   @ApiProperty({
     description:
