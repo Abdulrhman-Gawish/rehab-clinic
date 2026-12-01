@@ -1,6 +1,6 @@
 # Rehab Clinic — Backend
 
-NestJS + PostgreSQL backend for a physiotherapy/medical clinic. It covers auth, staff users, the audit trail, patients, doctors, the services catalog, doctor schedules, availability, appointments (online and reception booking), visits (attend, walk-ins, undo, the day list), billing (invoices, discounts, payments, refunds, cash-desk summary), clinic expenses, clinical records (medical info, session notes, addenda, attachments), the patient history (overview and timeline), the owner reports, packages, patient acquisition (sources and campaign tags), doctor referrals (agreements, patient discounts, commissions on collected money, payouts) and the blog of the public website.
+NestJS + PostgreSQL backend for a physiotherapy/medical clinic. It covers auth, staff users, the audit trail, patients, doctors, the services catalog, doctor schedules, availability, appointments (online and reception booking), visits (attend, walk-ins, undo, the day list), billing (invoices, discounts, payments, refunds, cash-desk summary), clinic expenses, clinical records (medical info, session notes, addenda, attachments), medical reports (the printed A4 report), the patient history (overview and timeline), the owner reports, packages, patient acquisition (sources and campaign tags), doctor referrals (agreements, patient discounts, commissions on collected money, payouts) and the blog of the public website.
 
 - **Who logs in:** `OWNER`, `DOCTOR` and `RECEPTIONIST` staff.
 - **Patients never log in.** A patient is identified only by their phone number, which is unique.
@@ -180,6 +180,8 @@ cookie set by `POST /auth/login` (browsers, together with the `X-Requested-With`
 | `/clinical-notes/needs-attention` | R | – | R (own) | – |
 | clinical: `PUT …/medical-info`, notes (write, sign), addenda | – | – | W (notes: own visits) | – |
 | clinical: attachment upload | W | – | W (patients they treat) | – |
+| medical reports: list, view, write, edit | RW | – | RW (patients they treat) | – |
+| medical reports: delete | W | – | W (own reports, patients they treat) | – |
 | `/patients/:id/overview`, `/patients/:id/timeline` | R | R (no clinical data) | R (patients they treat, no billing) | – |
 | `/reports/*` | R | – | – | – |
 | `/packages` (catalog) | RW | R | – | – |
@@ -699,6 +701,13 @@ A DRAFT note is visible to **its author** and, read-only, to the **OWNER** (revi
   type. `GET /patients/:id/clinical-type-counts` returns `{ notes, attachments, unlinkedAttachments }`, each of the
   first two `{ EXAMINATION, FOLLOW_UP, SESSION, NONE }`: what those lists hold per type for the caller (doctors count
   SIGNED notes only). Same read rule as the lists.
+
+**Medical reports** (`medical_reports`, module `medical-reports`): the clinic's printed A4 "MEDICAL REPORT". The frontend prints it; the API only stores it.
+- Same read rule as the clinical records: the OWNER for every patient, a DOCTOR for the patients they treat (otherwise 404), RECEPTIONIST 403. Both may write and edit any report of such a patient; deleting is for the OWNER and the report's author (another doctor: 403).
+- `POST /patients/:id/medical-reports` and `PUT /medical-reports/:id` take the whole report: `reportDate` and `supervisorName` (required), `medicalDiagnosis`, `physiotherapyDiagnosis`, `longTermGoal`, `specialConsiderations`, `clinicalNotes` (text, 2000), `frequency`, `duration` (100), the lists `problems`, `shortTermGoals`, `improvements`, `recommendations` (up to 10 lines of 500; blank lines dropped) and `treatmentMethods` (the ticked ones of `THERMAL_MODALITY`, `MANUAL_THERAPY`, `THERAPEUTIC_EXERCISE`, `MOTOR_LEARNING`, `PROPRIOCEPTION_ENDURANCE`, `PATIENT_EDUCATION`; stored in that order). `PUT` replaces: a field left out becomes null, a list empty.
+- The patient's name, age, sex and file number are **not stored**: `GET /medical-reports/:id` returns `patient { id, name, patientCode, dateOfBirth, gender }` as the patient record is now, and the report prints the age as of `reportDate`.
+- `GET /patients/:id/medical-reports?page=&limit=` lists them, newest `reportDate` first. `DELETE /medical-reports/:id` removes one for good (`deleted_at`; 404 afterwards).
+- Audited with old and new values (`MEDICAL_REPORT_CREATED`, `_UPDATED`, `_DELETED`, entity `MEDICAL_REPORT`), and part of the patient's audit history.
 
 **Attachments** (`patient_attachments`):
 - `POST /patients/:id/attachments` (multipart: `file`, `title`, optional `visitId` of one of the patient's visits) is allowed for doctors with access and the OWNER.

@@ -23,25 +23,27 @@ export const MED_FIELDS = ['allergies', 'chronicConditions', 'pastSurgeries', 'c
 
 export type Tab =
   | 'overview' | 'personal' | 'appointments' | 'visits' | 'clinical' | 'invoices'
-  | 'payments' | 'discounts' | 'packages' | 'acquisition' | 'timeline' | 'audit';
+  | 'payments' | 'discounts' | 'packages' | 'acquisition' | 'timeline' | 'audit' | 'reports';
 
 const ALL: Role[] = ['OWNER', 'RECEPTIONIST', 'DOCTOR'];
 const DESK: Role[] = ['OWNER', 'RECEPTIONIST'];
 
-// Mirrors the API permissions (backend/README.md, "API overview"), except that the OWNER gets no appointments tab
-// (the API still allows it). Labels: t.patients.tabs.
+// Mirrors the API permissions (backend/README.md, "API overview"), except that the OWNER gets no appointments tab and
+// a DOCTOR only the overview, personal info, clinical and medical reports tabs (the clinic's choice; the API still
+// allows more). Labels: t.patients.tabs.
 export const TABS: { tab: Tab; roles: Role[] }[] = [
   { tab: 'overview', roles: ALL },
   { tab: 'personal', roles: ALL },
-  { tab: 'appointments', roles: ['RECEPTIONIST', 'DOCTOR'] },
-  { tab: 'visits', roles: ALL },
+  { tab: 'appointments', roles: ['RECEPTIONIST'] },
+  { tab: 'visits', roles: DESK },
   { tab: 'clinical', roles: ['OWNER', 'DOCTOR'] },
+  { tab: 'reports', roles: ['OWNER', 'DOCTOR'] },
   { tab: 'invoices', roles: DESK },
   { tab: 'payments', roles: DESK },
   { tab: 'discounts', roles: DESK },
-  { tab: 'packages', roles: ALL },
+  { tab: 'packages', roles: DESK },
   { tab: 'acquisition', roles: DESK },
-  { tab: 'timeline', roles: ALL },
+  { tab: 'timeline', roles: DESK },
   { tab: 'audit', roles: ['OWNER'] },
 ];
 

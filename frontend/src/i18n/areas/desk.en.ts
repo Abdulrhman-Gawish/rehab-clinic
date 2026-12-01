@@ -174,6 +174,7 @@ export const deskEn = {
       overview: 'Overview', personal: 'Personal info', appointments: 'Appointments', visits: 'Visits',
       clinical: 'Medical & clinical', invoices: 'Invoices', payments: 'Payments', discounts: 'Discounts',
       packages: 'Packages', acquisition: 'Source & referral', timeline: 'Timeline', audit: 'Audit history',
+      reports: 'Medical reports',
     } as Record<string, string>,
     stat: { attended: 'Attended visits', noShow: 'No-shows', cancelled: 'Cancelled', balance: 'Balance due' },
     next: 'Next appointment',

@@ -7,6 +7,7 @@ import { ownerEn } from './areas/owner.en';
 import { referralEn } from './areas/referral.en';
 import { siteEn } from './areas/site.en';
 import { reviewsEn } from './areas/reviews.en';
+import { medicalReportEn } from './areas/medicalReport.en';
 
 export const en = {
   app: { title: 'Rehab Center for Physical Therapy and Rehabilitation', short: 'Rehab Clinic' },
@@ -304,6 +305,12 @@ export const en = {
     coverImageMimeType: 'Cover type', deleted: 'Deleted',
     clientName: 'Client name', reviewType: 'Review type', isPublished: 'Published', attachments: 'Attachments',
     attachmentsAdded: 'Files added', attachmentsRemoved: 'Files removed', removeAttachmentIds: 'Files to remove',
+    reportDate: 'Date of report', medicalDiagnosis: 'Diagnosis (medical)', physiotherapyDiagnosis: 'Physiotherapy diagnosis',
+    problems: 'Problem list', shortTermGoals: 'Short-term goals', longTermGoal: 'Long-term goal',
+    treatmentMethods: 'Treatment methods', frequency: 'Frequency', duration: 'Duration',
+    improvements: 'Improvement observed in', recommendations: 'Recommendations',
+    specialConsiderations: 'Special considerations', clinicalNotes: 'Limitations & clinical notes',
+    supervisorName: 'Under supervision of',
   } as Record<string, string>,
 
   // Page text, one file per area (src/i18n/areas).
@@ -314,6 +321,7 @@ export const en = {
   ...referralEn,
   ...siteEn,
   ...reviewsEn,
+  ...medicalReportEn,
 
   enums: {
     BlogCategory: {
@@ -345,6 +353,11 @@ export const en = {
     Gender: { MALE: 'Male', FEMALE: 'Female' },
     UserRole: { OWNER: 'Owner', DOCTOR: 'Doctor', RECEPTIONIST: 'Receptionist' },
     ClientReviewType: { TEXT: 'Text', IMAGE: 'Image', GALLERY: 'Gallery', VIDEO: 'Video' },
+    TreatmentMethod: {
+      THERMAL_MODALITY: 'Thermal modality', MANUAL_THERAPY: 'Manual therapy', THERAPEUTIC_EXERCISE: 'Therapeutic exercises',
+      MOTOR_LEARNING: 'Motor learning (postural correction)', PROPRIOCEPTION_ENDURANCE: 'Proprioception and endurance',
+      PATIENT_EDUCATION: 'Patient education',
+    },
     AcquisitionChannel: {
       FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram', OTHER_SOCIAL_MEDIA: 'Other social media', GOOGLE: 'Google search / Maps',
       GOOGLE_ADS: 'Google Ads', ADVERTISEMENT: 'Advertisement (print, outdoor, radio)', FRIENDS_FAMILY: 'Friends and family',
@@ -379,7 +392,7 @@ export const en = {
       PATIENT_ATTACHMENT: 'Patient attachment', PACKAGE: 'Package', PATIENT_PACKAGE: 'Patient package',
       ACQUISITION_SOURCE: 'Acquisition source', REFERRING_DOCTOR: 'Referring doctor', PATIENT_REFERRAL: 'Patient referral',
       REFERRAL_COMMISSION: 'Referral commission', REFERRAL_PAYOUT: 'Commission payout', BLOG_POST: 'Blog post',
-      CLIENT_REVIEW: 'Client review',
+      CLIENT_REVIEW: 'Client review', MEDICAL_REPORT: 'Medical report',
       DOCTOR_SALARY_TERMS: 'Doctor salary terms', DOCTOR_SALARY_PAYMENT: 'Doctor salary payment',
       EMPLOYEE: 'Employee', EMPLOYEE_SALARY_TERMS: 'Employee salary', EMPLOYEE_SALARY_PAYMENT: 'Employee salary payment',
     },
@@ -417,6 +430,8 @@ export const en = {
       PATIENT_MEDICAL_INFO_UPDATED: 'Medical info updated', CLINICAL_NOTE_CREATED: 'Note created',
       CLINICAL_NOTE_UPDATED: 'Note updated', CLINICAL_NOTE_SIGNED: 'Note signed',
       CLINICAL_NOTE_ADDENDUM_ADDED: 'Addendum added', PATIENT_ATTACHMENT_UPLOADED: 'Attachment uploaded',
+      MEDICAL_REPORT_CREATED: 'Medical report written', MEDICAL_REPORT_UPDATED: 'Medical report edited',
+      MEDICAL_REPORT_DELETED: 'Medical report deleted',
       PACKAGE_CREATED: 'Package created', PACKAGE_UPDATED: 'Package updated', PACKAGE_ACTIVATED: 'Package activated',
       PACKAGE_DEACTIVATED: 'Package deactivated', PACKAGE_DELETED: 'Package deleted', PACKAGE_SOLD: 'Package sold',
       PACKAGE_SESSION_USED: 'Package session used', PACKAGE_SESSION_RESTORED: 'Package session restored',

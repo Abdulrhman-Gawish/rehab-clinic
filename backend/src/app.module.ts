@@ -21,6 +21,7 @@ import { ClinicServicesModule } from './modules/clinic-services/clinic-services.
 import { DoctorsModule } from './modules/doctors/doctors.module.js';
 import { ExpensesModule } from './modules/expenses/expenses.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { MedicalReportsModule } from './modules/medical-reports/medical-reports.module.js';
 import { PackagesModule } from './modules/packages/packages.module.js';
 import { AcquisitionModule } from './modules/acquisition/acquisition.module.js';
 import { ReferralsModule } from './modules/referrals/referrals.module.js';
@@ -77,6 +78,7 @@ import { VisitsModule } from './modules/visits/visits.module.js';
     SalariesModule,
     BlogModule,
     ClientReviewsModule,
+    MedicalReportsModule,
   ],
 })
 export class AppModule {}

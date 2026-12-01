@@ -23,6 +23,7 @@ const PATIENT_RELATED: { type: AuditEntityType; table: string }[] = [
   { type: AuditEntityType.PAYMENT, table: 'payments' },
   { type: AuditEntityType.CLINICAL_NOTE, table: 'clinical_notes' },
   { type: AuditEntityType.PATIENT_ATTACHMENT, table: 'patient_attachments' },
+  { type: AuditEntityType.MEDICAL_REPORT, table: 'medical_reports' },
   { type: AuditEntityType.PATIENT_PACKAGE, table: 'patient_packages' },
   {
     type: AuditEntityType.ACQUISITION_SOURCE,
