@@ -64,7 +64,7 @@ export class PatientsController {
   @ApiConflictResponse({
     type: ErrorResponseDto,
     description:
-      'Phone already registered; details.patientId is the existing patient',
+      'PATIENT_PHONE_TAKEN: the mobile number is already registered (one number, one patient); details.patientId is the existing patient',
   })
   create(
     @Body() dto: CreatePatientDto,
@@ -122,7 +122,7 @@ export class PatientsController {
   @ApiOperation({
     summary: 'Update a patient',
     description:
-      'Changing the phone, National ID or passport respects uniqueness (409). The first identity document gives the patient its code (RH...); once it has one, only the OWNER can change the document (403 PATIENT_IDENTITY_LOCKED). A National ID must be valid (422 NATIONAL_ID_INVALID) and match the birth date and gender (422 NATIONAL_ID_MISMATCH; they are filled from it when empty). Old and new values are audited.',
+      'Changing the phone, National ID or passport respects uniqueness (409 PATIENT_PHONE_TAKEN with details.patientId, 409 ID_DOCUMENT_TAKEN). The first identity document gives the patient its code (RH...); once it has one, only the OWNER can change the document (403 PATIENT_IDENTITY_LOCKED). A National ID must be valid (422 NATIONAL_ID_INVALID) and match the birth date and gender (422 NATIONAL_ID_MISMATCH; they are filled from it when empty). Old and new values are audited.',
   })
   @ApiOkResponse({ type: PatientResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })

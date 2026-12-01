@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -626,12 +625,14 @@ export class PatientsService {
         );
       }
     }
+    // One phone, one patient: the existing patient's id lets staff open it.
     if (phone && isUniqueViolation(error, PATIENT_PHONE_UNIQUE)) {
       const existing = await this.patients.findOneBy({ phone });
-      throw new ConflictException({
-        message: 'A patient with this phone number already exists',
-        details: { patientId: existing?.id ?? null },
-      });
+      throw conflict(
+        ErrorCode.PATIENT_PHONE_TAKEN,
+        'This mobile number is already registered to a patient',
+        { patientId: existing?.id ?? null },
+      );
     }
     throw error;
   }

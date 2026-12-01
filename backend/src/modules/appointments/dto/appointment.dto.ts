@@ -193,10 +193,17 @@ export class PublicFirstVisitDto {
   phone: string;
 }
 
+// Nothing else about the patient (never the name) is returned.
 export class PublicFirstVisitResponseDto {
   @ApiProperty({
     description:
-      'true: this phone has never attended a visit at the clinic (unknown, or booked but never came), so only the examination service can be booked online (services with isExamination in GET /public/doctors). Nothing else about the patient is returned.',
+      'true: this mobile number already belongs to a patient. No new patient is created: the booking goes on that patient record (its stored name is kept; the name typed is shown to reception as the booked name).',
+  })
+  registered: boolean;
+
+  @ApiProperty({
+    description:
+      'true: this phone has never attended a visit at the clinic (unknown, or booked but never came), so only the examination service can be booked online (services with isExamination in GET /public/doctors).',
   })
   firstVisit: boolean;
 }

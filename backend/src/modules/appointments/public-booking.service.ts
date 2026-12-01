@@ -30,6 +30,7 @@ import { AvailabilityService } from './availability/availability.service.js';
 import type {
   PublicBookingDto,
   PublicBookingResponseDto,
+  PublicFirstVisitResponseDto,
 } from './dto/appointment.dto.js';
 import { Appointment } from './entities/appointment.entity.js';
 
@@ -47,10 +48,11 @@ function utmTags(dto: PublicBookingDto): UtmTags | null {
 
 /**
  * Online booking from the public website. Patients are identified by phone
- * only; the booking response never reveals whether the phone was already
- * known. A phone that has never attended a visit may book the examination
- * service only (the first visit); firstVisit() tells the website that much
- * (and nothing else) so it shows the right services.
+ * only: one number, one patient, so a registered phone books on its existing
+ * patient record. A phone that has never attended a visit may book the
+ * examination service only (the first visit). phoneStatus() tells the
+ * website both (and nothing else, never the name) at the first step; the
+ * booking response carries no patient data.
  */
 @Injectable()
 export class PublicBookingService {
@@ -70,12 +72,16 @@ export class PublicBookingService {
   }
 
   /**
-   * True when the phone has never attended a visit (unknown, or known but
-   * never came; an undone attendance doesn't count).
+   * registered: the phone (normalized) belongs to a patient. firstVisit: it
+   * has never attended a visit (unknown, or known but never came; an undone
+   * attendance doesn't count).
    */
-  async firstVisit(phone: string): Promise<boolean> {
+  async phoneStatus(phone: string): Promise<PublicFirstVisitResponseDto> {
     const patient = await this.dataSource.manager.findOneBy(Patient, { phone });
-    return !patient || !(await this.hasAttended(patient.id));
+    return {
+      registered: patient !== null,
+      firstVisit: !patient || !(await this.hasAttended(patient.id)),
+    };
   }
 
   async book(
@@ -103,7 +109,9 @@ export class PublicBookingService {
             )
           : null;
 
-        // Existing phone -> existing patient, never renamed.
+        // One number, one patient: a registered phone books on its patient
+        // record (never renamed); ON CONFLICT keeps parallel bookings of a
+        // new phone to one patient too.
         const { patient } = await this.patients.findOrCreateByPhone(
           {
             name: dto.name,
