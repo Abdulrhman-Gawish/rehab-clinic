@@ -9,6 +9,7 @@ import {
   Loading, PageHeader, Person, SearchInput, Select, Stat, Stats, StatusBadge, Table, Tabs, Input,
 } from '../ui';
 import { Ltr, useLoad, Values } from '../util';
+import { MedicalReports } from './MedicalReport';
 import { PatientAcquisition } from './PatientReferral';
 import {
   Appointments, AuditHistory, Clinical, Discounts, Invoices, Payments, PersonalInfo, TABS, Visits, type Tab,
@@ -113,6 +114,7 @@ export function PatientPage() {
         {tab === 'appointments' && <Appointments patientId={pid} />}
         {tab === 'visits' && <Visits patientId={pid} />}
         {tab === 'clinical' && <Clinical patientId={pid} />}
+        {tab === 'reports' && <MedicalReports patientId={pid} />}
         {tab === 'invoices' && <Invoices patientId={pid} />}
         {tab === 'payments' && <Payments patientId={pid} />}
         {tab === 'discounts' && <Discounts patientId={pid} />}

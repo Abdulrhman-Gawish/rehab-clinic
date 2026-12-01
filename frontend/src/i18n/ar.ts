@@ -7,6 +7,7 @@ import { ownerAr } from './areas/owner.ar';
 import { referralAr } from './areas/referral.ar';
 import { siteAr } from './areas/site.ar';
 import { reviewsAr } from './areas/reviews.ar';
+import { medicalReportAr } from './areas/medicalReport.ar';
 import type { Messages } from './en';
 
 export const ar: Messages = {
@@ -301,6 +302,12 @@ export const ar: Messages = {
     coverImageMimeType: 'نوع الغلاف', deleted: 'محذوف',
     clientName: 'اسم العميل', reviewType: 'نوع الرأي', isPublished: 'منشور', attachments: 'المرفقات',
     attachmentsAdded: 'ملفات مضافة', attachmentsRemoved: 'ملفات محذوفة', removeAttachmentIds: 'ملفات للحذف',
+    reportDate: 'تاريخ التقرير', medicalDiagnosis: 'التشخيص الطبي', physiotherapyDiagnosis: 'تشخيص العلاج الطبيعي',
+    problems: 'قائمة المشكلات', shortTermGoals: 'أهداف قصيرة المدى', longTermGoal: 'هدف طويل المدى',
+    treatmentMethods: 'طرق العلاج', frequency: 'عدد الجلسات', duration: 'المدة',
+    improvements: 'التحسن الملحوظ في', recommendations: 'التوصيات',
+    specialConsiderations: 'اعتبارات خاصة', clinicalNotes: 'القيود والملاحظات السريرية',
+    supervisorName: 'تحت إشراف',
   },
 
   // Page text, one file per area (src/i18n/areas).
@@ -311,6 +318,7 @@ export const ar: Messages = {
   ...referralAr,
   ...siteAr,
   ...reviewsAr,
+  ...medicalReportAr,
 
   enums: {
     BlogCategory: {
@@ -342,6 +350,11 @@ export const ar: Messages = {
     Gender: { MALE: 'ذكر', FEMALE: 'أنثى' },
     UserRole: { OWNER: 'المالك', DOCTOR: 'طبيب', RECEPTIONIST: 'موظف استقبال' },
     ClientReviewType: { TEXT: 'نص', IMAGE: 'صورة', GALLERY: 'معرض صور', VIDEO: 'فيديو' },
+    TreatmentMethod: {
+      THERMAL_MODALITY: 'العلاج الحراري', MANUAL_THERAPY: 'العلاج اليدوي', THERAPEUTIC_EXERCISE: 'التمارين العلاجية',
+      MOTOR_LEARNING: 'التعلم الحركي (تصحيح القوام)', PROPRIOCEPTION_ENDURANCE: 'تمارين الإحساس العميق والتحمل',
+      PATIENT_EDUCATION: 'تثقيف المريض',
+    },
     AcquisitionChannel: {
       FACEBOOK: 'فيسبوك', INSTAGRAM: 'إنستجرام', OTHER_SOCIAL_MEDIA: 'وسائل تواصل أخرى', GOOGLE: 'بحث جوجل / الخرائط',
       GOOGLE_ADS: 'إعلانات جوجل', ADVERTISEMENT: 'إعلان (مطبوع، لافتات، راديو)', FRIENDS_FAMILY: 'الأصدقاء والعائلة',
@@ -375,7 +388,7 @@ export const ar: Messages = {
       PATIENT_ATTACHMENT: 'مرفق مريض', PACKAGE: 'باقة', PATIENT_PACKAGE: 'باقة مريض',
       ACQUISITION_SOURCE: 'مصدر المريض', REFERRING_DOCTOR: 'طبيب مُحيل', PATIENT_REFERRAL: 'إحالة مريض',
       REFERRAL_COMMISSION: 'عمولة إحالة', REFERRAL_PAYOUT: 'دفعة عمولة لطبيب', BLOG_POST: 'مدونة',
-      CLIENT_REVIEW: 'رأي عميل',
+      CLIENT_REVIEW: 'رأي عميل', MEDICAL_REPORT: 'تقرير طبي',
       DOCTOR_SALARY_TERMS: 'شروط راتب طبيب', DOCTOR_SALARY_PAYMENT: 'دفعة راتب طبيب',
       EMPLOYEE: 'موظف', EMPLOYEE_SALARY_TERMS: 'راتب موظف', EMPLOYEE_SALARY_PAYMENT: 'دفعة راتب موظف',
     },
@@ -413,6 +426,8 @@ export const ar: Messages = {
       PATIENT_MEDICAL_INFO_UPDATED: 'تحديث البيانات الطبية', CLINICAL_NOTE_CREATED: 'إنشاء ملاحظة',
       CLINICAL_NOTE_UPDATED: 'تعديل ملاحظة', CLINICAL_NOTE_SIGNED: 'توقيع ملاحظة',
       CLINICAL_NOTE_ADDENDUM_ADDED: 'إضافة ملحق', PATIENT_ATTACHMENT_UPLOADED: 'رفع مرفق',
+      MEDICAL_REPORT_CREATED: 'كتابة تقرير طبي', MEDICAL_REPORT_UPDATED: 'تعديل تقرير طبي',
+      MEDICAL_REPORT_DELETED: 'حذف تقرير طبي',
       PACKAGE_CREATED: 'إنشاء باقة', PACKAGE_UPDATED: 'تعديل باقة', PACKAGE_ACTIVATED: 'تفعيل باقة',
       PACKAGE_DEACTIVATED: 'إيقاف باقة', PACKAGE_DELETED: 'حذف باقة', PACKAGE_SOLD: 'بيع باقة',
       PACKAGE_SESSION_USED: 'استخدام جلسة من باقة', PACKAGE_SESSION_RESTORED: 'استرجاع جلسة باقة',

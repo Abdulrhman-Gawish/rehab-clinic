@@ -175,6 +175,7 @@ export const deskAr: typeof deskEn = {
       overview: 'نظرة عامة', personal: 'البيانات الشخصية', appointments: 'المواعيد', visits: 'الزيارات',
       clinical: 'البيانات الطبية والسريرية', invoices: 'الفواتير', payments: 'المدفوعات', discounts: 'الخصومات',
       packages: 'الباقات', acquisition: 'المصدر والإحالة', timeline: 'الخط الزمني', audit: 'سجل التدقيق',
+      reports: 'التقارير الطبية',
     },
     stat: { attended: 'زيارات تمّت', noShow: 'مرات عدم الحضور', cancelled: 'مواعيد ملغاة', balance: 'الرصيد المستحق' },
     next: 'الموعد القادم',

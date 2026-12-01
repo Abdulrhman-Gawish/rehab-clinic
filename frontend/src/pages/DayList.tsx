@@ -218,7 +218,7 @@ export function DayList() {
                     </span>
                   </td>
                   <td>
-                    {isDoctor ? <span className="cell-strong">{r.patient.name}</span> : <Link to={`/patients/${r.patient.id}`}>{r.patient.name}</Link>}
+                    <Link to={`/patients/${r.patient.id}`}>{r.patient.name}</Link>
                     <span className="cell-sub"><Ltr>{r.patient.phone}</Ltr></span>
                     {r.nameMismatch && (
                       <span className="badge badge--warning mismatch" title={dl.bookedAs(r.bookedName ?? '')}>{dl.bookedAs(r.bookedName ?? '')}</span>

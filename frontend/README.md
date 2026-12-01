@@ -227,20 +227,32 @@ npm run start:dev
    day keeps showing what was unpaid then, even if it was paid later. **Full details** opens the reports on that day.
 8. **Patient page** (Patients → search, or any patient from today's list): the header (phone, source, registration date,
    **Book appointment**) and the tabs. The open tab is kept in the address (`?tab=`), so a reload stays on it.
+   A doctor opens it from the patient's name in **My day** (or from a visit) and gets four tabs only: **Overview**,
+   **Personal**, **Medical & clinical** and **Medical reports** (the API would allow more; the clinic keeps the
+   doctor's view to the medical side).
    - **Personal** shows the patient code, the date of birth with the **age** (computed as of today) and (owner,
      reception) the identity document; **Edit details** changes the
      identity document, gender, date of birth and notes. Once there is a code, a receptionist sees the document as
      read-only (only the owner can correct it). The patients search also finds a code, National ID or passport number.
    - **Overview**: counts, balance, next appointment, last visit, doctors seen, notes still to write.
    - **Medical & clinical** (owner, doctors): medical info, then the notes and the attachments, each with its own
-     pages (10 per page). The owner has no **Appointments** tab (reception and doctors do).
+     pages (10 per page). Only reception has an **Appointments** tab.
      - **Visit type** chips (Examination, Follow-up, Session; "Type not set" only when the patient has such records)
        between the medical info and the records: several can be on, none = all. Each chip shows how many notes and
        files that type has (hover for the split). They narrow the notes and the attachments (kept in the URL, e.g.
        `?tab=clinical&type=EXAMINATION`); the medical info is for every visit. Each file shows its visit's type; files
        not linked to a visit show only with all types (the attachments card says how many).
-   - **Timeline**: filter by type or dates, and use **Load more**.
-   - Log in as a doctor to see that billing events and the balance disappear; as reception, the clinical events.
+   - **Medical reports** (owner, doctors): the clinic's A4 medical report. **New report** opens the form beside a live
+     A4 preview (`/patients/:id/medical-reports/new`); the patient's name, age (as of the report date), sex and file
+     number (the patient code) come from the patient record and can't be typed. **Save report** keeps it in the list;
+     **Print / Save as PDF** prints the sheet alone on one A4 page (choose "Save as PDF" in the print window; the file
+     is named after the patient and the date). **Print / Save as PDF** in the list opens the report and prints it.
+     Printing before saving prints what is on screen, so a new report can also be printed blank and filled in by
+     hand. The sheet is always in English with the Arabic letterhead (`src/medicalReport.ts`), whatever the UI
+     language. **Delete**: the owner, or the doctor who wrote it. Doctors have no patients search: they get here from
+     a visit (**Medical reports** in the visit page header, or its **Patient file** link).
+   - **Timeline** (owner, reception): filter by type or dates, and use **Load more**. Log in as reception to see that
+     the clinical events disappear.
 9. **Packages**:
    - Owner → **Services & packages**: services on top, packages underneath. **New** and **Edit** open a dialog
      (services: name, description, duration, price, doctors; packages: also sessions, offer with dates).

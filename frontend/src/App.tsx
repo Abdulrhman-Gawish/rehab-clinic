@@ -19,6 +19,7 @@ const Schedule = lazyPage(() => import('./pages/Schedule'), 'Schedule');
 const Booking = lazyPage(() => import('./pages/Booking'), 'Booking');
 const Patients = lazyPage(() => import('./pages/Patients'), 'Patients');
 const PatientPage = lazyPage(() => import('./pages/Patients'), 'PatientPage');
+const MedicalReportPage = lazyPage(() => import('./pages/MedicalReport'), 'MedicalReportPage');
 const InvoicePage = lazyPage(() => import('./pages/Invoice'), 'InvoicePage');
 const ReceiptPage = lazyPage(() => import('./pages/Invoice'), 'ReceiptPage');
 const Expenses = lazyPage(() => import('./pages/Expenses'), 'Expenses');
@@ -95,6 +96,8 @@ export function App() {
           <Route path="/reception/patients" element={<Patients />} />
           <Route path="/patients/:id" element={<PatientPage />} />
           <Route path="/reception/patients/:id" element={<PatientPage />} />
+          <Route path="/patients/:id/medical-reports/new" element={<MedicalReportPage />} />
+          <Route path="/patients/:id/medical-reports/:reportId" element={<MedicalReportPage />} />
           <Route path="/visits/:id" element={<VisitPage />} />
           <Route path="/reception/invoices/:id" element={<InvoicePage />} />
           <Route path="/reception/receipts/:id" element={<ReceiptPage />} />

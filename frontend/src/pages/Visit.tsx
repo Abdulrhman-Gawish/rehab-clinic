@@ -36,6 +36,8 @@ export function VisitPage() {
           </div>
         }
         actions={<>
+          {/* Doctors have no patients search: this is their way to the patient's medical reports. */}
+          <ButtonLink to={`/patients/${visit.patient.id}?tab=reports`} icon="file-text">{t.medicalReport.title}</ButtonLink>
           {isDoctor && <ButtonLink to="/doctor" icon="stethoscope">{tv.myDay}</ButtonLink>}
           <ButtonLink to="/doctor/needs-note" icon="clipboard-check">{tv.needsNote}</ButtonLink>
         </>}
