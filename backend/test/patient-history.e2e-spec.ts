@@ -214,6 +214,7 @@ describe('Patient history (e2e)', () => {
     const attend = await post(
       `/appointments/${ids.attended}/attend`,
       receptionist,
+      { type: 'EXAMINATION' },
     );
     ids.visitA = attend.id;
     ids.invoiceA = attend.invoiceId;
@@ -227,7 +228,6 @@ describe('Patient history (e2e)', () => {
         phone: '01011111111',
         doctorId: doctorA.doctorId,
         serviceId,
-        type: 'EXAMINATION',
         startAt: iso('10:00', '2026-11-04'),
       })
       .expect(201);

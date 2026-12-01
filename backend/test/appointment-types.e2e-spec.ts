@@ -142,8 +142,17 @@ describe('Appointment types (e2e)', () => {
     return { appointment, visit };
   }
 
-  it('reception and online bookings require a type (no default) and return it', async () => {
-    await book().expect(400);
+  const online = {
+    name: 'Omar Online',
+    phone: '01012345678',
+    startAt: at('12:00'),
+  };
+  const bookOnline = (body: object = {}) =>
+    request(server)
+      .post('/api/v1/public/appointments')
+      .send({ ...online, doctorId: doctor.doctorId, serviceId, ...body });
+
+  it('reception may give the type when booking (no default); otherwise it is not set', async () => {
     await book({ type: 'CHECKUP' }).expect(400);
     const booked = await book({ type: 'FOLLOW_UP' }).expect(201);
     expect(booked.body).toMatchObject({
@@ -153,29 +162,90 @@ describe('Appointment types (e2e)', () => {
     const [created] = await auditOf(booked.body.id, 'APPOINTMENT_CREATED');
     expect(created.newValues).toMatchObject({ type: 'FOLLOW_UP' });
 
-    const online = {
-      name: 'Omar Online',
-      phone: '01012345678',
-      doctorId: doctor.doctorId,
-      serviceId,
-      startAt: at('12:00'),
-    };
-    await request(server)
-      .post('/api/v1/public/appointments')
-      .send(online)
-      .expect(400);
-    const res = await request(server)
-      .post('/api/v1/public/appointments')
-      .send({ ...online, type: 'EXAMINATION' })
-      .expect(201);
-    expect(res.body).toMatchObject({ type: 'EXAMINATION', status: 'PENDING' });
+    const unknown = await book({ startAt: at('11:00') }).expect(201);
+    expect(unknown.body).toMatchObject({ type: null, status: 'CONFIRMED' });
+  });
+
+  it('the patient never chooses the type online: the booking has none', async () => {
+    await bookOnline({ type: 'EXAMINATION' }).expect(400);
+    const res = await bookOnline().expect(201);
+    expect(res.body).toMatchObject({ status: 'PENDING' });
+    expect(res.body).not.toHaveProperty('type');
     const stored = await as(receptionist)
       .get(`/appointments/by-reference/${res.body.referenceCode}`)
       .expect(200);
-    expect(stored.body).toMatchObject({
+    expect(stored.body).toMatchObject({ type: null, source: 'ONLINE' });
+  });
+
+  it('check-in requires the type when the appointment has none: asked of the patient, audited', async () => {
+    const res = await bookOnline().expect(201);
+    const { id } = (
+      await as(receptionist)
+        .get(`/appointments/by-reference/${res.body.referenceCode}`)
+        .expect(200)
+    ).body;
+    await completeCheckInDetails(ctx.dataSource);
+    clock.current = new Date(at('12:00'));
+
+    const refused = await as(receptionist)
+      .post(`/appointments/${id}/attend`)
+      .expect(422);
+    expect(refused.body.code).toBe('APPOINTMENT_TYPE_REQUIRED');
+    await as(receptionist)
+      .post(`/appointments/${id}/attend`, { type: 'CHECKUP' })
+      .expect(400);
+    // Refused: nothing changed.
+    expect(
+      (await as(receptionist).get(`/appointments/${id}`)).body,
+    ).toMatchObject({ status: 'PENDING', type: null });
+    expect(await ctx.dataSource.getRepository(Visit).count()).toBe(0);
+
+    const visit = await as(receptionist)
+      .post(`/appointments/${id}/attend`, { type: 'EXAMINATION' })
+      .expect(201);
+    expect(visit.body.type).toBe('EXAMINATION');
+    expect(
+      (await as(receptionist).get(`/appointments/${id}`)).body,
+    ).toMatchObject({ status: 'ATTENDED', type: 'EXAMINATION' });
+    expect(await auditOf(id, 'APPOINTMENT_TYPE_CHANGED')).toMatchObject([
+      {
+        userId: receptionist.id,
+        oldValues: { type: null },
+        newValues: { type: 'EXAMINATION' },
+      },
+    ]);
+  });
+
+  it('check-in keeps the type chosen at booking, or replaces it when the patient says otherwise', async () => {
+    const kept = await book({ type: 'FOLLOW_UP' }).expect(201);
+    const changed = await book({
       type: 'EXAMINATION',
-      source: 'ONLINE',
-    });
+      startAt: at('11:00'),
+    }).expect(201);
+    const byOwner = await book({ startAt: at('12:00') }).expect(201);
+
+    clock.current = new Date(at('12:00'));
+    const keptVisit = await as(receptionist)
+      .post(`/appointments/${kept.body.id}/attend`)
+      .expect(201);
+    expect(keptVisit.body.type).toBe('FOLLOW_UP');
+    expect(await auditOf(kept.body.id, 'APPOINTMENT_TYPE_CHANGED')).toEqual([]);
+
+    const changedVisit = await as(receptionist)
+      .post(`/appointments/${changed.body.id}/attend`, { type: 'SESSION' })
+      .expect(201);
+    expect(changedVisit.body.type).toBe('SESSION');
+    expect(
+      await auditOf(changed.body.id, 'APPOINTMENT_TYPE_CHANGED'),
+    ).toMatchObject([
+      { oldValues: { type: 'EXAMINATION' }, newValues: { type: 'SESSION' } },
+    ]);
+
+    // The OWNER checks patients in too, so sets the type there.
+    const ownerVisit = await as(owner)
+      .post(`/appointments/${byOwner.body.id}/attend`, { type: 'SESSION' })
+      .expect(201);
+    expect(ownerVisit.body.type).toBe('SESSION');
   });
 
   it('a walk-in requires a type chosen at check-in; the visit and the day list show it', async () => {

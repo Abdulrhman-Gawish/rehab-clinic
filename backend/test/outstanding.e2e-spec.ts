@@ -283,6 +283,7 @@ describe('Outstanding balances (e2e)', () => {
     await completeCheckInDetails(ctx.dataSource);
     await ok(
       as(receptionist).post(`/appointments/${apt.id}/attend`, {
+        type: 'SESSION',
         patientPackageId: sold.id,
       }),
     );

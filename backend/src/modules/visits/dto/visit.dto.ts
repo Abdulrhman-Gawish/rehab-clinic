@@ -28,6 +28,7 @@ import {
   AppointmentPatientDto,
   AppointmentServiceDto,
   AppointmentTypeField,
+  OptionalAppointmentTypeField,
 } from '../../appointments/dto/appointment.dto.js';
 import { NoteStatus } from '../../clinical/clinical.enums.js';
 import { CheckInDetailsDto } from '../../patients/dto/patient.dto.js';
@@ -55,11 +56,16 @@ const PatientDetailsField = () => (target: object, key: string) => {
   Type(() => CheckInDetailsDto)(target, key);
 };
 
-// POST /appointments/:id/attend: the package choice, and the patient's
-// details when they are not complete yet.
+// POST /appointments/:id/attend: the package choice, the patient's details
+// when they are not complete yet, and the appointment type.
 export class AttendDto extends PackageChoiceDto {
   @PatientDetailsField()
   patientDetails?: CheckInDetailsDto;
+
+  @OptionalAppointmentTypeField(
+    "Asked of the patient at check-in. Required when the appointment has no type yet (booked online, or at the desk without one), else 422 APPOINTMENT_TYPE_REQUIRED. A different type changes the appointment's (audited APPOINTMENT_TYPE_CHANGED).",
+  )
+  type?: AppointmentType;
 }
 
 export class WalkInDto extends PackageChoiceDto {

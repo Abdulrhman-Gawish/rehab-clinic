@@ -134,20 +134,22 @@ function NewBooking({ initialPhone, prefill }: { initialPhone: string; prefill: 
   }, [doctors, prefill.doctorId]);
   const [outside, setOutside] = useState(false);
   const [startAt, setStartAt] = useState('');
-  // Required, no default.
+  // Optional, no default: '' = the patient doesn't know yet (chosen at check-in).
   const [type, setType] = useState('');
   const [notes, setNotes] = useState('');
   const [result, setResult] = useState<any>(null);
   const [key, setKey] = useState(0);
   const resultRef = useScrollTo(result);
-  const ready = !!startAt && !!type && !!(patient.patientId || patient.name);
+  const ready = !!startAt && !!(patient.patientId || patient.name);
   const book = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
     await act(async () => {
-      const r = await post('/appointments', { ...patient, ...ds, type, startAt, notes: notes || undefined, allowOutsideSchedule: outside || undefined });
+      const r = await post('/appointments', {
+        ...patient, ...ds, type: type || undefined, startAt, notes: notes || undefined, allowOutsideSchedule: outside || undefined,
+      });
       setResult(r);
-      // A fresh form for the next patient; doctor and service stay (often the same). The type is chosen again.
+      // A fresh form for the next patient; doctor and service stay (often the same). The type is asked again.
       setPatient({});
       setStartAt('');
       setType('');
@@ -195,7 +197,9 @@ function NewBooking({ initialPhone, prefill }: { initialPhone: string; prefill: 
             />
           </StepSection>
           <StepSection n={3} title={tb.stepType}>
-            <AppointmentTypePicker value={type} onChange={setType} hint={t.apptType.pickHint} />
+            <AppointmentTypePicker
+              optional value={type} onChange={setType} empty={t.apptType.notKnownYet} hint={t.apptType.bookingHint}
+            />
           </StepSection>
           <StepSection n={4} title={tb.stepTime}>
             <div className="stack-sm">
@@ -225,7 +229,7 @@ function WalkIn({ initialPhone }: { initialPhone: string }) {
   const { t } = useI18n();
   const [patient, setPatient] = useState<PatientPick>({});
   const [ds, setDs] = useState({ doctorId: '', serviceId: '' });
-  // Chosen by reception at check-in: required, no default.
+  // Asked of the patient at check-in: required, no default.
   const [type, setType] = useState('');
   const [result, setResult] = useState<any>(null);
   const [key, setKey] = useState(0);

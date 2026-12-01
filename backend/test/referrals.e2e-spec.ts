@@ -722,7 +722,7 @@ describe('Doctor referrals (e2e)', () => {
     async function attend(appointmentId: string): Promise<string> {
       await completeCheckInDetails(ctx.dataSource);
       const res = await as(receptionist)
-        .post(`/appointments/${appointmentId}/attend`, {})
+        .post(`/appointments/${appointmentId}/attend`, { type: 'SESSION' })
         .expect(201);
       return (res.body as { invoiceId: string }).invoiceId;
     }

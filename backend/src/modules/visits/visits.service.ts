@@ -118,6 +118,8 @@ export class VisitsService {
    * The patient entered the doctor: on the appointment's local date only.
    * The appointment becomes ATTENDED (from PENDING or CONFIRMED), and the
    * ACTIVE visit and its invoice are created, all in one transaction.
+   * Reception asks the patient for the type here: required when the
+   * appointment has none yet (a different one changes it, audited).
    */
   async attend(
     appointmentId: string,
@@ -137,6 +139,20 @@ export class VisitsService {
       assertDeskAction(DeskAction.ATTEND, appointment.status, {
         isToday: this.isToday(appointment.startAt),
       });
+      // The doctor's note fields follow the type: no visit starts without one.
+      const type = choice.type ?? appointment.type;
+      if (!type) {
+        throw unprocessable(
+          ErrorCode.APPOINTMENT_TYPE_REQUIRED,
+          'Choose the appointment type before the patient enters the doctor',
+        );
+      }
+      await this.appointmentWriter.changeType(
+        manager,
+        appointment,
+        type,
+        actor,
+      );
       await this.prepareCheckIn(
         manager,
         appointment.patientId,

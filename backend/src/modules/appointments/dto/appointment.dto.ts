@@ -49,23 +49,41 @@ const PHONE_DOC = {
   description: 'Egyptian mobile, any common format',
 };
 
-// Required wherever a booking (or a walk-in) is made; there is no default.
+const TYPE_DOC =
+  "What the visit is for. Only a classification (never changes the price, duration, slots, packages or invoices); it decides which fields the visit's clinical note has.";
+
+// Required where the patient is already at the desk (walk-in, change type);
+// there is no default.
 export const AppointmentTypeField = () => (target: object, key: string) => {
   ApiProperty({
     enum: AppointmentType,
     enumName: 'AppointmentType',
-    description:
-      "What the visit is for. Only a classification (never changes the price, duration, slots, packages or invoices); it decides which fields the visit's clinical note has.",
+    description: TYPE_DOC,
   })(target, key);
   IsEnum(AppointmentType)(target, key);
 };
 
-// The type as returned: null = not set (booked before types existed).
+// Optional where it may not be known yet (desk booking, check-in of an
+// appointment that already has one); `description` says when it is needed.
+export const OptionalAppointmentTypeField =
+  (description: string) => (target: object, key: string) => {
+    ApiPropertyOptional({
+      enum: AppointmentType,
+      enumName: 'AppointmentType',
+      description: `${TYPE_DOC} ${description}`,
+    })(target, key);
+    IsOptional()(target, key);
+    IsEnum(AppointmentType)(target, key);
+  };
+
+// The type as returned: null = not chosen yet (reception asks the patient at
+// check-in), or an appointment from before types existed.
 const TYPE_OUT = {
   enum: AppointmentType,
   enumName: 'AppointmentType',
   nullable: true,
-  description: 'null = not set (booked before appointment types existed)',
+  description:
+    'null = not chosen yet: reception asks the patient at check-in (POST /appointments/:id/attend requires it then)',
 } as const;
 
 // ---------- Inputs ----------
@@ -102,8 +120,10 @@ export class CreateAppointmentDto {
   @IsUUID()
   serviceId: string;
 
-  @AppointmentTypeField()
-  type: AppointmentType;
+  @OptionalAppointmentTypeField(
+    'Omit it when the patient does not know yet: reception then chooses it at check-in.',
+  )
+  type?: AppointmentType;
 
   @ApiProperty(START_DOC)
   @IsIsoWithOffset()
@@ -165,6 +185,8 @@ export class UtmTagsDto {
   term?: string | null;
 }
 
+// No appointment type: the patient does not choose it online. Reception asks
+// for it at check-in (POST /appointments/:id/attend).
 export class PublicBookingDto {
   @PersonNameField()
   name: string;
@@ -180,9 +202,6 @@ export class PublicBookingDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   serviceId: string;
-
-  @AppointmentTypeField()
-  type: AppointmentType;
 
   @ApiProperty(START_DOC)
   @IsIsoWithOffset()
@@ -639,9 +658,6 @@ export class PublicBookingResponseDto {
 
   @ApiProperty({ enum: [AppointmentStatus.PENDING] })
   status: AppointmentStatus;
-
-  @ApiProperty({ enum: AppointmentType, enumName: 'AppointmentType' })
-  type: AppointmentType;
 
   @ApiProperty({
     nullable: true,

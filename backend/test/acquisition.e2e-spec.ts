@@ -123,7 +123,6 @@ describe('Patient acquisition (e2e)', () => {
         phone: '01099999999',
         doctorId,
         serviceId,
-        type: 'EXAMINATION',
         startAt: TOMORROW_10,
         ...body,
       });
@@ -483,6 +482,7 @@ describe('Patient acquisition (e2e)', () => {
       // referral source is not a campaign: the report counts UTM tags).
       const attended = await as(receptionist)
         .post(`/appointments/${appointment.id}/attend`, {
+          type: 'SESSION',
           patientDetails: {
             passportNumber: 'TESTP0002',
             gender: 'FEMALE',

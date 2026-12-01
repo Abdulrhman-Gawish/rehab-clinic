@@ -563,6 +563,7 @@ describe('Billing: payments (e2e)', () => {
       const visit = await request(server)
         .post(`/api/v1/appointments/${attended.id}/attend`)
         .set(as(receptionist))
+        .send({ type: 'SESSION' })
         .expect(201);
       const invoiceId = visit.body.invoiceId as string;
       await pay(invoiceId, { amount: '120', method: 'CASH' }).expect(201);

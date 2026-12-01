@@ -138,6 +138,9 @@ export const deskAr: typeof deskEn = {
   attend: {
     heading: 'تسجيل الحضور',
     title: (patient: string, doctor: string, service: string) => `${patient} لدى ${doctor} · ${service}`,
+    typeHint: 'لم يُحدد عند الحجز: اسأل المريض. يحدد الحقول التي يملؤها الطبيب.',
+    typeKnownHint: 'حُدد عند الحجز. غيّره إن قال المريض غير ذلك.',
+    typeRequired: 'اختر نوع الموعد.',
     choose: 'كيف تُحاسب هذه الجلسة؟',
     loadingPackages: 'جارٍ تحميل الباقات…',
     sellRequested: (name: string) => `بيع "${name}" واستخدامها`,

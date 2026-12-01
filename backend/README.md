@@ -229,6 +229,7 @@ Business errors also carry a stable machine-readable `code`:
 | `SLOT_UNAVAILABLE` | 409 | The doctor already has an active appointment overlapping that time |
 | `PATIENT_OVERLAP` | 409 | The patient already has an active appointment overlapping that time |
 | `PATIENT_DETAILS_REQUIRED` | 422 | Attend / walk-in of a patient without identity document, gender, date of birth or referral source (`details.missing`, `details.patientId`) |
+| `APPOINTMENT_TYPE_REQUIRED` | 422 | Attend of an appointment that has no type yet, without `type` in the body |
 | `NATIONAL_ID_INVALID` | 422 | A 14-digit National ID with an impossible century or birth date |
 | `NATIONAL_ID_MISMATCH` | 422 | The date of birth or gender contradicts the National ID (`details.field`, `details.expected`) |
 | `ID_DOCUMENT_TAKEN` | 409 | Another patient has this National ID or passport number (`details.patientId`, `details.field`) |
@@ -451,11 +452,12 @@ There is no public cancel or lookup endpoint: reception handles changes by phone
 - It **never** lifts the upper limit: a start after today + `BOOKING_MAX_DAYS_AHEAD` is 422 `DATE_OUT_OF_RANGE` (`details.to` = the last bookable date) for every role, on create and on reschedule.
 
 **Appointment type** (`appointments.type`: `EXAMINATION`, `FOLLOW_UP` or `SESSION`):
-- **Required, with no default**, on every booking: reception (`POST /appointments`), online (`POST /public/appointments`, where the patient picks it) and walk-ins (`POST /visits/walk-in`, chosen at check-in). A missing or unknown value is 400.
+- **Chosen by reception, with the patient.** Online bookings (`POST /public/appointments`) never carry one: the patient does not pick it, and the appointment starts with `type: null` ("not set"). A reception booking (`POST /appointments`) may give it when the patient already knows, else it is null too. An unknown value is 400.
+- **Required before the patient enters the doctor**, with no default: at check-in (`POST /appointments/:id/attend { type }`, OWNER/RECEPTIONIST), reception asks the patient. An appointment still without a type is refused (422 `APPOINTMENT_TYPE_REQUIRED`, nothing is saved); a given type that differs from the appointment's replaces it (audited `APPOINTMENT_TYPE_CHANGED`, like the route below). Walk-ins (`POST /visits/walk-in`) require it in the request (400 when missing).
 - It is only a classification. It never changes the price, duration, slots, packages or invoices. It decides which fields the visit's clinical note has (see `clinical`).
-- **Reception changes it later, in any status** (also ATTENDED, CANCELLED, NO_SHOW and RESCHEDULED): `PATCH /appointments/:id/type { type }`, RECEPTIONIST only. The OWNER and doctors set it only when they book (OWNER), and get 403 here. It is not a status change: there is no status history row and no timeline event. It is audited as `APPOINTMENT_TYPE_CHANGED` (old and new type). Setting the same type again changes nothing.
+- **Reception changes it later, in any status** (also ATTENDED, CANCELLED, NO_SHOW and RESCHEDULED): `PATCH /appointments/:id/type { type }`, RECEPTIONIST only. The OWNER and doctors set it only when they book or check in (OWNER), and get 403 here. It is not a status change: there is no status history row and no timeline event. It is audited as `APPOINTMENT_TYPE_CHANGED` (old and new type). Setting the same type again changes nothing.
 - A reschedule copies the type to the new appointment.
-- Appointments booked before types existed have `type: null` ("not set") until reception sets it; their notes keep every field.
+- Visits checked in before types were required (walk-ins and appointments booked before types existed) may still have `type: null` ("not set") until reception sets it; their notes keep every field.
 - **One source of truth.** A visit of an appointment takes the appointment's type: `visits.type` stays NULL there (CHECK `chk_visits_type_walk_in`). Only a walk-in has its own `visits.type`, which `PATCH /visits/:id/type` changes (`VISIT_TYPE_CHANGED`; for an appointment's visit that route changes the appointment, exactly like the route above). Responses give the effective `type` on appointments, visits, day-list rows and notes.
 
 **How the desk works.** Online bookings start PENDING. Reception *may* call the patient and confirm, but it is optional: PENDING bookings show up everywhere CONFIRMED ones do and can be rescheduled, attended or marked no-show directly. Reception does everything about attendance; doctors never start or complete anything, they only write and sign the visit's note.
@@ -520,6 +522,7 @@ stateDiagram-v2
 
 **Attend** (`POST /appointments/:id/attend`, OWNER/RECEPTIONIST): "the patient entered the doctor".
 - Only on the appointment's local date (`CLINIC_TIMEZONE`); late arrival the same day is fine. Otherwise 422 `ATTEND_WRONG_DAY`. Works from PENDING or CONFIRMED (one history row).
+- **Appointment type:** `{ type }`, asked of the patient. Required when the appointment has none yet (422 `APPOINTMENT_TYPE_REQUIRED`); a different one replaces the appointment's (see `appointments`).
 - One transaction locks the appointment, moves it to ATTENDED, inserts the ACTIVE visit (patient, doctor and service copied from the appointment), **creates the invoice**, and writes the histories and audit entries. The response is the visit plus `invoiceId`. If anything fails (the invoice included), nothing is written.
 - A second attend returns 409 `ALREADY_ATTENDED`. The guarantee is the partial unique index `uq_visits_appointment_active` on `appointment_id WHERE status = 'ACTIVE'`; it is partial so that after an undo, the same appointment can attend again.
 - **Packages:** the optional body `{ patientPackageId }` or `{ usePackage: false }` (not both, 400) chooses who pays. By default the patient's oldest usable package pays one session (see `packages`) and the response's `package` is `{ usageId, patientPackageId, name, used, total }` (null when billed normally). Walk-ins take the same two fields.

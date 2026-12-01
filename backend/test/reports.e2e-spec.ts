@@ -204,7 +204,6 @@ describe('Reports (e2e)', () => {
         phone: '01022222222',
         doctorId: doctorA.doctorId,
         serviceId: session.id,
-        type: 'EXAMINATION',
         startAt: '2026-10-31T11:00:00+02:00',
       })
       .expect(201);
@@ -214,7 +213,9 @@ describe('Reports (e2e)', () => {
 
     clock.current = at('2026-10-30T10:05:00+02:00');
     await completeCheckInDetails(ctx.dataSource);
-    const i4 = await post(`/appointments/${attended.id}/attend`);
+    const i4 = await post(`/appointments/${attended.id}/attend`, {
+      type: 'EXAMINATION',
+    });
     await post(`/invoices/${i4.invoiceId}/discount`, {
       type: 'PERCENT',
       value: '10',
@@ -302,7 +303,9 @@ describe('Reports (e2e)', () => {
         .expect(200)
     ).body.id;
     await completeCheckInDetails(ctx.dataSource);
-    const i7 = await post(`/appointments/${onlineId}/attend`);
+    const i7 = await post(`/appointments/${onlineId}/attend`, {
+      type: 'EXAMINATION',
+    });
     await post(`/invoices/${i7.invoiceId}/discount`, {
       type: 'FIXED',
       value: '50',

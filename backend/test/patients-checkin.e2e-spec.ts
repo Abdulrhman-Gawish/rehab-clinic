@@ -2,6 +2,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { UserRole } from '../src/common/enums/user-role.enum.js';
 import { CLOCK } from '../src/common/time/clinic-time.service.js';
+import { AppointmentType } from '../src/modules/appointments/appointment.enums.js';
 import {
   bearer,
   createLoggedInUser,
@@ -482,12 +483,14 @@ describe('Patient identity and check-in details (e2e)', () => {
       referralSource: { channel: 'FACEBOOK', details: 'Clinic page' },
     };
 
+    // Booked with a type, so check-in only needs the patient's details.
     const appointmentFor = async (patientId: string) =>
       insertAppointment(ctx.dataSource, {
         patientId,
         doctorId: doctor.doctorId,
         serviceId,
         startAt: local('11:00'),
+        type: AppointmentType.SESSION,
       });
 
     it('attend: 422 PATIENT_DETAILS_REQUIRED listing what is missing; nothing changes', async () => {
@@ -569,6 +572,7 @@ describe('Patient identity and check-in details (e2e)', () => {
         doctorId: doctor.doctorId,
         serviceId,
         startAt: local('16:00'),
+        type: AppointmentType.SESSION,
       });
       await as(receptionist)
         .post(`/appointments/${later.id}/attend`)

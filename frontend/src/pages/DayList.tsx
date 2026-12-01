@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { act, get, getSession, post, qs } from '../api';
 import { CheckInDetailsFields, PatientCode, useCheckInDetails } from '../checkInDetails';
-import { replaceInvoice, SlotPicker, TypeBadge, useDoctors } from '../components';
+import { AppointmentTypePicker, replaceInvoice, SlotPicker, TypeBadge, useDoctors } from '../components';
 import { fmtMoney, fmtNumber, fmtTime } from '../format';
 import { label, locale, useI18n } from '../i18n';
 import { addDays, todayCairo } from '../time';
@@ -269,13 +269,17 @@ export function DayList() {
 }
 
 /**
- * Attend, choosing who pays the session: the package picked online (sold first: FINDINGS #29), the API's default
- * (oldest usable package), a specific package, or none.
+ * Attend: the appointment type asked of the patient (required; prefilled when chosen at booking, and changed if the
+ * patient says otherwise), then who pays the session: the package picked online (sold first: FINDINGS #29), the
+ * API's default (oldest usable package), a specific package, or none.
  * "Usable" is worked out here from GET /patients/:id/packages (same service, doctor allowed, ACTIVE): see FINDINGS #23.
  */
 function Attend({ row, onClose, onDone }: { row: Row; onClose: () => void; onDone: () => void }) {
   const { t } = useI18n();
   const [packages] = useLoad(() => get<any[]>(`/patients/${row.patient.id}/packages`), [row.patient.id]);
+  const [type, setType] = useState(row.type ?? '');
+  // "Required" shows after a send attempt, like the details below.
+  const [typeMissing, setTypeMissing] = useState(false);
   // Identity document, gender, date of birth, referral source: collected here when missing (sent with attend).
   const details = useCheckInDetails(row.patient.id);
   const usable = (packages ?? []).filter((p) => p.status === 'ACTIVE' && p.service.id === row.service.id
@@ -290,7 +294,13 @@ function Attend({ row, onClose, onDone }: { row: Row; onClose: () => void; onDon
       body = { patientPackageId: sold.id };
     }
     const patientDetails = details.payload();
-    return post(`/appointments/${row.id}/attend`, patientDetails ? { ...body, patientDetails } : body);
+    return post(`/appointments/${row.id}/attend`, { ...body, type, ...(patientDetails && { patientDetails }) });
+  };
+  const submit = async () => {
+    // Both checked at once, so every missing answer shows together.
+    const detailsOk = details.validate();
+    setTypeMissing(!type);
+    if (type && detailsOk && await act(attend, t.dayList.done.attend)) onDone();
   };
   const ta = t.attend;
   const hasChoice = !!requested || usable.length > 0;
@@ -300,15 +310,16 @@ function Attend({ row, onClose, onDone }: { row: Row; onClose: () => void; onDon
       size={!details.loading && !details.complete ? 'lg' : undefined}
       footer={<>
         <Button variant="ghost" onClick={onClose}>{t.common.cancel}</Button>
-        <Button
-          variant="primary" icon="user-check" disabled={!packages || details.loading}
-          onClick={async () => { if (details.validate() && await act(attend, t.dayList.done.attend)) onDone(); }}
-        >
+        <Button variant="primary" icon="user-check" disabled={!packages || details.loading} onClick={submit}>
           {ta.submit}
         </Button>
       </>}
     >
       <div className="stack-lg">
+      <AppointmentTypePicker
+        value={type} onChange={(next) => { setType(next); setTypeMissing(false); }}
+        hint={row.type ? ta.typeKnownHint : ta.typeHint} error={typeMissing ? ta.typeRequired : undefined}
+      />
       {details.loading ? <Loading /> : details.complete ? (
         <div className="checkin-status">
           <Badge tone="success" icon="check-circle">{t.checkIn.complete}</Badge>

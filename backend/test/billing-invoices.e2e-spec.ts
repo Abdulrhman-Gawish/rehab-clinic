@@ -126,6 +126,7 @@ describe('Billing: invoices (e2e)', () => {
     const res = await request(server)
       .post(`/api/v1/appointments/${appointment.id}/attend`)
       .set(as(receptionist))
+      .send({ type: 'SESSION' })
       .expect(201);
     return { visitId: res.body.id, invoiceId: res.body.invoiceId };
   }

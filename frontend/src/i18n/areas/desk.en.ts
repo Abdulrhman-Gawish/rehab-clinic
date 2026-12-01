@@ -137,6 +137,9 @@ export const deskEn = {
   attend: {
     heading: 'Record attendance',
     title: (patient: string, doctor: string, service: string) => `${patient} with ${doctor} · ${service}`,
+    typeHint: 'Not chosen when booking: ask the patient. It decides which fields the doctor fills in.',
+    typeKnownHint: 'Chosen when booking. Change it if the patient says otherwise.',
+    typeRequired: 'Choose the appointment type.',
     choose: 'How is this session paid?',
     loadingPackages: 'Loading packages…',
     sellRequested: (name: string) => `Sell "${name}" and use it`,
