@@ -73,7 +73,7 @@ export class PublicBookingController {
   @ApiOperation({
     summary: 'Book online (PENDING until reception confirms)',
     description:
-      'The response contains only the booking itself, never patient data.',
+      'The response contains only the booking itself, never patient data. The patient does not choose the appointment type: reception asks for it at check-in.',
   })
   @ApiCreatedResponse({ type: PublicBookingResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })

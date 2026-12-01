@@ -156,7 +156,8 @@ export class AppointmentsService {
             durationMinutes: context.service.durationMinutes,
             status: AppointmentStatus.CONFIRMED,
             source: AppointmentSource.RECEPTION,
-            type: dto.type,
+            // Unknown yet: chosen at check-in.
+            type: dto.type ?? null,
             bookedName,
             bookedById: actor.userId,
             notes: dto.notes ?? null,

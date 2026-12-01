@@ -165,7 +165,9 @@ describe('Desk workflow: attend, walk-in, undo, day list (e2e)', () => {
     afterCheckInSetup(
       request(server)
         .post(`/api/v1/appointments/${appointmentId}/attend`)
-        .set('Authorization', bearer(as)),
+        .set('Authorization', bearer(as))
+        // Examination: its note has the `assessment` the tests write.
+        .send({ type: 'EXAMINATION' }),
       ctx.dataSource,
     );
 

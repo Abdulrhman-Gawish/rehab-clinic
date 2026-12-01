@@ -147,7 +147,7 @@ describe('Billing: replacement invoices (e2e)', () => {
   ): Promise<{ visitId: string; invoiceId: string }> {
     await completeCheckInDetails(ctx.dataSource);
     const res = await as(receptionist)
-      .post(`/appointments/${appointmentId}/attend`, {})
+      .post(`/appointments/${appointmentId}/attend`, { type: 'SESSION' })
       .expect(201);
     return { visitId: res.body.id, invoiceId: res.body.invoiceId };
   }

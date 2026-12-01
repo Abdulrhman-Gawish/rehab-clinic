@@ -251,6 +251,7 @@ describe('Doctor salaries (e2e)', () => {
     await completeCheckInDetails(ctx.dataSource);
     await as(receptionist)
       .post(`/appointments/${apt.id}/attend`, {
+        type: 'SESSION',
         patientPackageId: sold.body.id,
       })
       .expect(201);

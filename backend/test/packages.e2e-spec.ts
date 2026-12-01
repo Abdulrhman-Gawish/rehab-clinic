@@ -182,7 +182,10 @@ describe('Packages (e2e)', () => {
 
   const attend = (appointmentId: string, body: object = {}) =>
     afterCheckInSetup(
-      as(receptionist).post(`/appointments/${appointmentId}/attend`, body),
+      as(receptionist).post(`/appointments/${appointmentId}/attend`, {
+        type: 'SESSION',
+        ...body,
+      }),
       ctx.dataSource,
     );
 
@@ -459,7 +462,6 @@ describe('Packages (e2e)', () => {
           phone: '01012345678',
           doctorId: doctorA.doctorId,
           serviceId: physioId,
-          type: 'SESSION',
           startAt: '2026-11-04T10:00:00+02:00',
           ...body,
         });

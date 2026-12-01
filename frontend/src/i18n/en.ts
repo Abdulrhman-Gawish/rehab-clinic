@@ -120,11 +120,14 @@ export const en = {
     account: 'Account',
   },
 
-  // Appointment type (examination / follow-up / session), used by the booking forms, the desk and the visit page.
+  // Appointment type (examination / follow-up / session), used by the desk forms, check-in and the visit page.
   apptType: {
     label: 'Appointment type',
     notSet: 'Type not set',
-    pickHint: 'Required. It decides which fields the doctor fills in; it never changes the price or the duration.',
+    pick: 'Choose the type',
+    notKnownYet: 'Not known yet (asked at check-in)',
+    pickHint: 'Ask the patient. It decides which fields the doctor fills in; it never changes the price or the duration.',
+    bookingHint: "Ask the patient. If they don't know yet, leave it: it is asked when they arrive.",
     change: 'Change type',
     changeTitle: 'Change the appointment type',
     changeHint: "The doctor's note then shows the new type's fields. Anything already written is kept.",
@@ -220,6 +223,7 @@ export const en = {
       EMPLOYEE_USER_TAKEN: 'Another employee is already linked to this login account.',
       EMPLOYEE_USER_INVALID: "A doctor's account can't be linked to an employee: doctors are paid through their own salary terms.",
       PATIENT_DETAILS_REQUIRED: "Complete the patient's details (identity document, gender, date of birth, referral source) before they enter the doctor.",
+      APPOINTMENT_TYPE_REQUIRED: 'Choose the appointment type before the patient enters the doctor.',
       NATIONAL_ID_INVALID: 'This is not a valid Egyptian National ID (check the century and the birth date).',
       NATIONAL_ID_MISMATCH: 'The date of birth or gender does not match the National ID.',
       ID_DOCUMENT_TAKEN: 'Another patient already has this National ID or passport number.',

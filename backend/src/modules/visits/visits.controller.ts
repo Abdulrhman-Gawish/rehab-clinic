@@ -182,7 +182,7 @@ export class AttendController {
   @ApiOperation({
     summary: 'The patient entered the doctor (PENDING/CONFIRMED -> ATTENDED)',
     description:
-      "Only on the appointment's local date. Creates the ACTIVE visit and its invoice in one transaction; the response includes invoiceId. Body (optional): patientPackageId to choose the package, or usePackage: false to bill normally; by default the oldest usable package pays the session (0.00 line).",
+      "Only on the appointment's local date. Creates the ACTIVE visit and its invoice in one transaction; the response includes invoiceId. Body: type (asked of the patient; required when the appointment has none yet, and a different one changes it); patientPackageId to choose the package, or usePackage: false to bill normally; by default the oldest usable package pays the session (0.00 line).",
   })
   @ApiCreatedResponse({ type: AttendResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
@@ -193,7 +193,7 @@ export class AttendController {
   @ApiUnprocessableEntityResponse({
     type: ErrorResponseDto,
     description:
-      'ATTEND_WRONG_DAY, INVALID_STATUS_TRANSITION, PATIENT_DETAILS_REQUIRED (details.missing), NATIONAL_ID_INVALID, NATIONAL_ID_MISMATCH',
+      'ATTEND_WRONG_DAY, INVALID_STATUS_TRANSITION, APPOINTMENT_TYPE_REQUIRED, PATIENT_DETAILS_REQUIRED (details.missing), NATIONAL_ID_INVALID, NATIONAL_ID_MISMATCH',
   })
   attend(
     @Param('id', ParseUUIDPipe) id: string,

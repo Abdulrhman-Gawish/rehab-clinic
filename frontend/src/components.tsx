@@ -8,7 +8,7 @@ import { addDays, cairoWall, dayOfWeek, todayCairo } from './time';
 import { APPOINTMENT_TYPES, type AppointmentType } from './noteFields';
 import {
   Alert, askReason, Badge, Card, Checkbox, confirmAction, EmptyState, Field, FilterChip, IconButton, Input, Pagination, Select,
-  Button, Loading, Segmented, StatusBadge, Totals, TotalsRow,
+  Button, Loading, StatusBadge, Totals, TotalsRow,
 } from './ui';
 import { Ltr, useLoad } from './util';
 
@@ -22,24 +22,29 @@ export function useDoctors(activeOnly = true) {
 }
 
 /**
- * The appointment type (examination / follow-up / session): required, with no default ('' = nothing chosen yet).
- * Used by the public booking, the desk booking and walk-in forms, and the change-type dialog.
+ * The appointment type (examination / follow-up / session) as a dropdown, with no default ('' = nothing chosen yet):
+ * reception asks the patient. Optional in the desk booking (`optional`, `empty` names the "not known yet" choice);
+ * required at check-in, for walk-ins and in the change-type dialog.
  */
-export function AppointmentTypePicker({ value, onChange, label: fieldLabel, hint }: {
-  value: string; onChange: (type: AppointmentType) => void; label?: string; hint?: ReactNode;
+export function AppointmentTypePicker({ value, onChange, hint, error, optional, empty }: {
+  value: string; onChange: (type: AppointmentType | '') => void; hint?: ReactNode; error?: ReactNode;
+  optional?: boolean; empty?: string;
 }) {
   const { t } = useI18n();
   return (
-    <Field group label={fieldLabel ?? t.apptType.label} hint={hint}>
-      <Segmented
-        block label={fieldLabel ?? t.apptType.label} value={value as AppointmentType} onChange={onChange}
-        options={APPOINTMENT_TYPES.map((type) => ({ value: type, label: label(t.enums.AppointmentType, type) }))}
-      />
+    <Field label={t.apptType.label} hint={hint} error={error} optional={optional}>
+      <Select
+        value={value} aria-invalid={error ? true : undefined}
+        onChange={(e) => onChange(e.target.value as AppointmentType | '')}
+      >
+        <option value="">{empty ?? t.apptType.pick}</option>
+        {APPOINTMENT_TYPES.map((type) => <option key={type} value={type}>{label(t.enums.AppointmentType, type)}</option>)}
+      </Select>
     </Field>
   );
 }
 
-/** In type filters: appointments and walk-ins without a type (booked before types existed). */
+/** In type filters: appointments and walk-ins without a type (not chosen yet, or from before types existed). */
 export const NO_TYPE = 'NONE';
 
 /** True when a row's type passes a type filter; an empty filter passes every row. */
@@ -70,7 +75,7 @@ export function TypeFilterChips({ value, onToggle, counts, titles, label: groupL
   );
 }
 
-/** The type as a badge; "Type not set" for appointments booked before types existed. */
+/** The type as a badge; "Type not set" until reception chooses it (at the latest at check-in). */
 export function TypeBadge({ type }: { type: string | null | undefined }) {
   const { t } = useI18n();
   if (!type) return <Badge tone="outline">{t.apptType.notSet}</Badge>;

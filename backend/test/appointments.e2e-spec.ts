@@ -47,7 +47,6 @@ const PUBLIC_RESPONSE_KEYS = [
   'serviceName',
   'startAt',
   'status',
-  'type',
 ];
 
 describe('Appointments (e2e)', () => {
@@ -102,7 +101,6 @@ describe('Appointments (e2e)', () => {
         phone: '01012345678',
         doctorId: doctorA.doctorId,
         serviceId,
-        type: 'EXAMINATION',
         startAt: at('10:00'),
         ...overrides,
       });
