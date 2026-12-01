@@ -73,10 +73,12 @@ describe('Appointments (e2e)', () => {
     );
     doctorA = await createLoggedInDoctor(ctx.app, ctx.dataSource);
     doctorBId = (await insertDoctor(ctx.dataSource)).id;
+    // The examination: what first visits book online.
     serviceId = (
       await insertService(ctx.dataSource, {
         name: 'Physio session',
         durationMinutes: 30,
+        isExamination: true,
       })
     ).id;
     for (const id of [doctorA.doctorId, doctorBId]) {

@@ -57,10 +57,15 @@ export async function createLoggedInDoctor(
   };
 }
 
+// isExamination: true makes it the built-in examination service (the only
+// one a first visit can book online; one per database).
 export async function insertService(
   dataSource: DataSource,
   overrides: Partial<
-    Pick<ClinicService, 'name' | 'durationMinutes' | 'basePrice' | 'isActive'>
+    Pick<
+      ClinicService,
+      'name' | 'durationMinutes' | 'basePrice' | 'isActive' | 'isExamination'
+    >
   > = {},
 ): Promise<ClinicService> {
   const repository = dataSource.getRepository(ClinicService);

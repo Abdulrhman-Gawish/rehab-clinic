@@ -42,6 +42,7 @@ const PUBLIC_DOCTOR_SERVICE_KEYS = [
   'description',
   'durationMinutes',
   'id',
+  'isExamination',
   'name',
   'price',
 ];

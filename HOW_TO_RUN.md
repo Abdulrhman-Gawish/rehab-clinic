@@ -72,7 +72,8 @@ The first time takes a few minutes (it downloads and builds everything). It is d
 - Click **Staff login** and use `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` from step 4.
 
 The app starts empty: only the owner exists. As the owner, create in this order:
-1. **Services** (name, duration, price)
+1. **Services** (name, duration, price). The **examination** service ("كشف") is already there: set its price, duration
+   and doctors. It is the only service new patients can book on the website (their first visit).
 2. **Doctors**, each with a **weekly schedule** (no booking times appear without one)
 3. **Staff**: the receptionists
 

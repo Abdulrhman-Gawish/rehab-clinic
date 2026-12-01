@@ -205,6 +205,8 @@ export const en = {
       PACKAGE_INVOICE: 'This invoice belongs to a package sale.',
       RESTORE_NOT_ALLOWED: 'This session cannot be restored.',
       SERVICE_HAS_PACKAGES: "Delete or move this service's packages first.",
+      SERVICE_IS_EXAMINATION: 'The examination service is built in: it can be edited or deactivated, not deleted.',
+      FIRST_VISIT_EXAMINATION_ONLY: 'Your first visit starts with an examination. Please choose the examination service.',
       DOCTOR_HAS_APPOINTMENTS: 'This doctor still has upcoming appointments; cancel or move them first.',
       SOURCE_ALREADY_RECORDED: 'This source is already recorded for the patient.',
       SOURCE_IN_USE: 'The patient has an active doctor referral; end the referral before removing this source.',

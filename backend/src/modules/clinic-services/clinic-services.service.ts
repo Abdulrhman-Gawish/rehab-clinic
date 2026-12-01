@@ -145,6 +145,12 @@ export class ClinicServicesService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!service) throw new NotFoundException('Service not found');
+      if (service.isExamination) {
+        throw unprocessable(
+          ErrorCode.SERVICE_IS_EXAMINATION,
+          'The examination service is built in and cannot be deleted',
+        );
+      }
       if (
         await manager.existsBy(Package, { serviceId: id, deletedAt: IsNull() })
       ) {

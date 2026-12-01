@@ -14,6 +14,8 @@ import type { EnvironmentVariables } from '../../config/env.validation.js';
 import { Package } from '../packages/entities/package.entity.js';
 import { Patient, PatientSource } from '../patients/entities/patient.entity.js';
 import { PatientsService } from '../patients/patients.service.js';
+import { Visit } from '../visits/entities/visit.entity.js';
+import { VisitStatus } from '../visits/visit.enums.js';
 import {
   AppointmentWriter,
   type UtmTags,
@@ -22,6 +24,7 @@ import {
   ACTIVE_STATUSES,
   AppointmentSource,
   AppointmentStatus,
+  AppointmentType,
 } from './appointment.enums.js';
 import { AvailabilityService } from './availability/availability.service.js';
 import type {
@@ -44,7 +47,10 @@ function utmTags(dto: PublicBookingDto): UtmTags | null {
 
 /**
  * Online booking from the public website. Patients are identified by phone
- * only; the response never reveals whether the phone was already known.
+ * only; the booking response never reveals whether the phone was already
+ * known. A phone that has never attended a visit may book the examination
+ * service only (the first visit); firstVisit() tells the website that much
+ * (and nothing else) so it shows the right services.
  */
 @Injectable()
 export class PublicBookingService {
@@ -61,6 +67,15 @@ export class PublicBookingService {
     this.maxActivePerPhone = config.get('BOOKING_MAX_ACTIVE_PER_PHONE', {
       infer: true,
     });
+  }
+
+  /**
+   * True when the phone has never attended a visit (unknown, or known but
+   * never came; an undone attendance doesn't count).
+   */
+  async firstVisit(phone: string): Promise<boolean> {
+    const patient = await this.dataSource.manager.findOneBy(Patient, { phone });
+    return !patient || !(await this.hasAttended(patient.id));
   }
 
   async book(
@@ -99,6 +114,15 @@ export class PublicBookingService {
           },
           manager,
         );
+        // A first visit starts with the examination (the website shows only
+        // that service; this is the guarantee).
+        const examination = context.service.isExamination;
+        if (!examination && !(await this.hasAttended(patient.id, manager))) {
+          throw unprocessable(
+            ErrorCode.FIRST_VISIT_EXAMINATION_ONLY,
+            'A first visit is booked as the examination service',
+          );
+        }
         await this.assertBelowBookingLimit(patient.id, manager);
 
         const appointment = await this.writer.insert(
@@ -111,8 +135,9 @@ export class PublicBookingService {
             durationMinutes: context.service.durationMinutes,
             status: AppointmentStatus.PENDING,
             source: AppointmentSource.ONLINE,
-            // Not chosen online: reception asks the patient at check-in.
-            type: null,
+            // The examination is one; any other service has none until
+            // reception asks the patient at check-in.
+            type: examination ? AppointmentType.EXAMINATION : null,
             // Kept as typed so reception can review a name mismatch.
             bookedName: normalizePersonName(dto.name),
             bookedById: null,
@@ -163,6 +188,14 @@ export class PublicBookingService {
       );
     }
     return pkg;
+  }
+
+  // Attended at least once (walk-ins too); a voided visit doesn't count.
+  private hasAttended(
+    patientId: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<boolean> {
+    return manager.existsBy(Visit, { patientId, status: VisitStatus.ACTIVE });
   }
 
   /**
