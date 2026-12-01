@@ -71,10 +71,12 @@ describe('Patient acquisition (e2e)', () => {
       UserRole.RECEPTIONIST,
     );
     doctorId = (await createLoggedInDoctor(ctx.app, ctx.dataSource)).doctorId;
+    // The examination: what first visits book online.
     serviceId = (
       await insertService(ctx.dataSource, {
         name: 'Physio',
         basePrice: '300.00',
+        isExamination: true,
       })
     ).id;
     await assignService(ctx.dataSource, doctorId, serviceId);

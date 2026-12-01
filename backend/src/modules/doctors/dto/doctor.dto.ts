@@ -259,6 +259,12 @@ export class PublicDoctorServiceDto {
 
   @ApiProperty({ example: '400.00' })
   price: string;
+
+  @ApiProperty({
+    description:
+      'The examination: the only service a patient who has never attended can book online (see POST /public/appointments/first-visit)',
+  })
+  isExamination: boolean;
 }
 
 export class PublicDoctorDto {
@@ -297,9 +303,15 @@ export class PublicDoctorDto {
             description: service.description,
             durationMinutes: service.durationMinutes,
             price: assignment.priceOverride ?? service.basePrice,
+            isExamination: service.isExamination,
           };
         })
-        .sort((a, b) => a.name.localeCompare(b.name)),
+        // The examination first, then by name.
+        .sort(
+          (a, b) =>
+            Number(b.isExamination) - Number(a.isExamination) ||
+            a.name.localeCompare(b.name),
+        ),
     };
   }
 }

@@ -151,6 +151,18 @@ describe('Appointment types (e2e)', () => {
     request(server)
       .post('/api/v1/public/appointments')
       .send({ ...online, doctorId: doctor.doctorId, serviceId, ...body });
+  // Mona (patientId) attended once (a walk-in last month): she may book any
+  // service online, not only the examination.
+  const monaReturns = () =>
+    insertVisit(ctx.dataSource, {
+      patientId,
+      doctorId: doctor.doctorId,
+      serviceId,
+      attendedById: receptionist.id,
+      attendedAt: new Date('2026-10-01T10:00:00+02:00'),
+    });
+  const bookOnlineAsMona = (body: object = {}) =>
+    bookOnline({ name: 'Mona Adel', phone: '01000000001', ...body });
 
   it('reception may give the type when booking (no default); otherwise it is not set', async () => {
     await book({ type: 'CHECKUP' }).expect(400);
@@ -166,25 +178,46 @@ describe('Appointment types (e2e)', () => {
     expect(unknown.body).toMatchObject({ type: null, status: 'CONFIRMED' });
   });
 
-  it('the patient never chooses the type online: the booking has none', async () => {
-    await bookOnline({ type: 'EXAMINATION' }).expect(400);
-    const res = await bookOnline().expect(201);
-    expect(res.body).toMatchObject({ status: 'PENDING' });
-    expect(res.body).not.toHaveProperty('type');
-    const stored = await as(receptionist)
-      .get(`/appointments/by-reference/${res.body.referenceCode}`)
-      .expect(200);
-    expect(stored.body).toMatchObject({ type: null, source: 'ONLINE' });
+  it('the patient never chooses the type online: the examination is booked as EXAMINATION, other services have none', async () => {
+    const examId = (
+      await insertService(ctx.dataSource, {
+        name: 'Examination',
+        isExamination: true,
+      })
+    ).id;
+    await assignService(ctx.dataSource, doctor.doctorId, examId);
+    await monaReturns();
+    const stored = async (referenceCode: string) =>
+      (
+        await as(receptionist)
+          .get(`/appointments/by-reference/${referenceCode}`)
+          .expect(200)
+      ).body;
+
+    await bookOnline({ serviceId: examId, type: 'SESSION' }).expect(400);
+    const exam = await bookOnline({ serviceId: examId }).expect(201);
+    expect(exam.body).toMatchObject({ status: 'PENDING' });
+    expect(exam.body).not.toHaveProperty('type');
+    expect(await stored(exam.body.referenceCode)).toMatchObject({
+      type: 'EXAMINATION',
+      source: 'ONLINE',
+    });
+
+    const other = await bookOnlineAsMona({ startAt: at('14:00') }).expect(201);
+    expect(await stored(other.body.referenceCode)).toMatchObject({
+      type: null,
+      source: 'ONLINE',
+    });
   });
 
   it('check-in requires the type when the appointment has none: asked of the patient, audited', async () => {
-    const res = await bookOnline().expect(201);
+    await monaReturns();
+    const res = await bookOnlineAsMona().expect(201);
     const { id } = (
       await as(receptionist)
         .get(`/appointments/by-reference/${res.body.referenceCode}`)
         .expect(200)
     ).body;
-    await completeCheckInDetails(ctx.dataSource);
     clock.current = new Date(at('12:00'));
 
     const refused = await as(receptionist)
@@ -198,7 +231,9 @@ describe('Appointment types (e2e)', () => {
     expect(
       (await as(receptionist).get(`/appointments/${id}`)).body,
     ).toMatchObject({ status: 'PENDING', type: null });
-    expect(await ctx.dataSource.getRepository(Visit).count()).toBe(0);
+    expect(
+      await ctx.dataSource.getRepository(Visit).countBy({ appointmentId: id }),
+    ).toBe(0);
 
     const visit = await as(receptionist)
       .post(`/appointments/${id}/attend`, { type: 'EXAMINATION' })

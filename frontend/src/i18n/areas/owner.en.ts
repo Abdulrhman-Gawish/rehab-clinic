@@ -142,6 +142,10 @@ export const ownerEn = {
     emptyHint: 'Add the first service so patients can book it.',
     confirmDelete: (name: string) => `Delete "${name}" for good? It can't be undone (use deactivate to hide it for a while).`,
     footnote: 'Deactivate: hidden for now (no booking, not on the website), activate shows it again. Delete: gone for good.',
+    examination: 'First visit',
+    examinationHint: 'Built in: online, patients who have never visited can book only this service. It can be edited, not deleted.',
+    examinationSetupTitle: 'Set up the examination service',
+    examinationSetup: (name: string) => `New patients can book only "${name}" online. Give it a price and the doctors who examine; until then they have to call the clinic.`,
   },
 
   summary: {

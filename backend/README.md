@@ -283,6 +283,8 @@ Business errors also carry a stable machine-readable `code`:
 | `PACKAGE_CANCELLED` | 422 | Cancelling a package twice |
 | `PACKAGE_INVOICE` | 422 | Editing the items of a package sale's invoice, or cancelling it while the package isn't cancelled |
 | `SERVICE_HAS_PACKAGES` | 422 | Deleting a service that still has packages (delete them first) |
+| `SERVICE_IS_EXAMINATION` | 422 | Deleting the built-in examination service (edit or deactivate it instead) |
+| `FIRST_VISIT_EXAMINATION_ONLY` | 422 | Online booking of another service by a phone that has never attended a visit |
 | `DOCTOR_HAS_APPOINTMENTS` | 422 | Deleting a doctor who still has PENDING/CONFIRMED appointments from today on (cancel or move them first) |
 | `RESTORE_NOT_ALLOWED` | 422 | Restoring an ATTENDED usage (undo the attendance instead) or one already restored |
 | `SOURCE_ALREADY_RECORDED` | 409 | The patient already has this acquisition channel (remove it first) |
@@ -389,13 +391,14 @@ The backend is language-neutral: it never translates. Every UI text, status labe
 - `PUT/DELETE /doctors/:id/services/:serviceId` assigns or unassigns a service, with an optional `priceOverride`.
 - Public endpoints:
   - `GET /public/doctors` and `GET /public/doctors/:id` return only active, public doctors whose account is active.
-  - They expose only `id, name, specialty, bio, photoUrl, services[{id, name, description, durationMinutes, price}]`.
+  - They expose only `id, name, specialty, bio, photoUrl, services[{id, name, description, durationMinutes, price, isExamination}]` (the examination first, then by name).
 
 ### `clinic-services`
 - OWNER can create, update, activate and deactivate services. Staff can read them.
 - **Deactivate vs delete:** `PATCH /clinic-services/:id/deactivate` hides a service for a while (not bookable, not public) and `activate` brings it back. `DELETE /clinic-services/:id` (204) removes it **for good**: `deleted_at` is set, it is out of every list, and GET / PATCH / activate answer 404. Its doctor assignments are removed (audited). The row itself stays, because visits and invoices point at it (CHECK: a deleted service is never active). Refused with 422 `SERVICE_HAS_PACKAGES` while it still has packages that aren't deleted.
 - **Doctors offering a service:** `POST /clinic-services` and `PATCH /clinic-services/:id` accept `doctorIds: uuid[]` **or** `allDoctors: true` (every doctor active at that moment; doctors added later are not included). `PUT /clinic-services/:id/doctors { doctorIds | allDoctors }` replaces the list (exactly one of the two, 400 otherwise). These write the same `doctor_services` rows as `PUT/DELETE /doctors/:id/services/:serviceId`: doctors that stay keep their `priceOverride`, new ones get none, and each added or removed doctor is audited (`DOCTOR_SERVICE_ASSIGNED` / `_UNASSIGNED`). An unknown doctor id is 404, adding doctors to an inactive service is 409.
 - Every service response has `doctors: [{ id, name }]` (doctor id, sorted by name).
+- **The examination service** (`is_examination`): built in, created by the migration `ExaminationService` (named "كشف", 30 minutes, 0.00, no doctors, so nothing changes online until the OWNER sets its price, duration and doctors). It is a patient's first visit: online, a phone that has never attended can book only this service (see `appointments`). It is edited, deactivated and assigned like any service, but never deleted (422 `SERVICE_IS_EXAMINATION`). The database keeps exactly one (partial unique index `uq_clinic_services_examination`) and never a deleted one (CHECK). Responses have `isExamination`.
 - `GET /public/services` returns active services only.
 - Prices are `numeric(12,2)` and travel as decimal strings (`"350.00"`) end to end, so there is no float math. These are **current** prices: future invoices must snapshot the price at billing time.
 
@@ -431,10 +434,13 @@ The backend is language-neutral: it never translates. Every UI text, status labe
 1. Load the doctor (must be active and public) and the service (must be offered).
 2. Check the start is a real slot: schedule, slot grid, time off, lead time, max days ahead. Otherwise 422.
 3. `findOrCreateByPhone` (source ONLINE). An existing phone links to the existing patient, who is **never renamed**.
+   **First visit:** a patient who has never attended a visit (no ACTIVE visit; walk-ins count, an undone attendance doesn't) may book the examination service only, else 422 `FIRST_VISIT_EXAMINATION_ONLY` (nothing is saved, not even a new patient). Booking the examination sets the appointment type to `EXAMINATION`; any other service has none until reception asks at check-in.
 4. Lock the patient row and enforce `BOOKING_MAX_ACTIVE_PER_PHONE` (409 `BOOKING_LIMIT_REACHED`). A new phone simply has 0, so the response never reveals whether the phone existed.
 5. Insert a **PENDING / ONLINE** appointment with `booked_name` = the submitted name and `booked_by` = NULL. A status-history row and an audit entry are written in the same transaction.
 
-The response is exactly `{ referenceCode, doctorName, serviceName, startAt, endAt, status, type, packageName }`: no patient id or patient data.
+The response is exactly `{ referenceCode, doctorName, serviceName, startAt, endAt, status, packageName }`: no patient id or patient data.
+
+**First step of the website booking** (`POST /public/appointments/first-visit { phone }`, `@Public`, 200): `{ firstVisit }`, true when the phone has never attended a visit (unknown, or booked but never came). The website then shows only the examination service (`isExamination` in `GET /public/doctors`). The phone goes in the body, never in a URL, and nothing else about the patient is returned. Throttled at 10 requests per 15 minutes per IP. It necessarily tells whether a phone has attended the clinic; the throttle keeps it from being used to test many numbers.
 
 The optional `utm: { source, medium, campaign, content, term }` (the `utm_*` of the link the patient came from, at most 100 characters each, blank = absent) is stored on the appointment (`appointments.utm_*`) for the campaign report, and a reschedule copies it. Nothing else about the visitor is stored. It never creates or changes the acquisition sources reception records (see `acquisition`).
 
@@ -452,7 +458,7 @@ There is no public cancel or lookup endpoint: reception handles changes by phone
 - It **never** lifts the upper limit: a start after today + `BOOKING_MAX_DAYS_AHEAD` is 422 `DATE_OUT_OF_RANGE` (`details.to` = the last bookable date) for every role, on create and on reschedule.
 
 **Appointment type** (`appointments.type`: `EXAMINATION`, `FOLLOW_UP` or `SESSION`):
-- **Chosen by reception, with the patient.** Online bookings (`POST /public/appointments`) never carry one: the patient does not pick it, and the appointment starts with `type: null` ("not set"). A reception booking (`POST /appointments`) may give it when the patient already knows, else it is null too. An unknown value is 400.
+- **Chosen by reception, with the patient.** Online bookings (`POST /public/appointments`) never carry one: the patient does not pick it. Booking the examination service sets `EXAMINATION`; any other service starts with `type: null` ("not set"). A reception booking (`POST /appointments`) may give it when the patient already knows, else it is null too. An unknown value is 400.
 - **Required before the patient enters the doctor**, with no default: at check-in (`POST /appointments/:id/attend { type }`, OWNER/RECEPTIONIST), reception asks the patient. An appointment still without a type is refused (422 `APPOINTMENT_TYPE_REQUIRED`, nothing is saved); a given type that differs from the appointment's replaces it (audited `APPOINTMENT_TYPE_CHANGED`, like the route below). Walk-ins (`POST /visits/walk-in`) require it in the request (400 when missing).
 - It is only a classification. It never changes the price, duration, slots, packages or invoices. It decides which fields the visit's clinical note has (see `clinical`).
 - **Reception changes it later, in any status** (also ATTENDED, CANCELLED, NO_SHOW and RESCHEDULED): `PATCH /appointments/:id/type { type }`, RECEPTIONIST only. The OWNER and doctors set it only when they book or check in (OWNER), and get 403 here. It is not a status change: there is no status history row and no timeline event. It is audited as `APPOINTMENT_TYPE_CHANGED` (old and new type). Setting the same type again changes nothing.

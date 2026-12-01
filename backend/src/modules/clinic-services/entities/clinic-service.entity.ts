@@ -1,4 +1,4 @@
-import { Check, Column, Entity } from 'typeorm';
+import { Check, Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '../../../common/entities/base.entity.js';
 
 // Catalog of services the clinic offers. Prices here are the CURRENT price;
@@ -10,6 +10,15 @@ import { BaseEntity } from '../../../common/entities/base.entity.js';
 @Check(
   'chk_clinic_services_deleted_inactive',
   '"deleted_at" IS NULL OR "is_active" = false',
+)
+// The built-in examination service: one only, never deleted.
+@Index('uq_clinic_services_examination', ['isExamination'], {
+  unique: true,
+  where: '"is_examination"',
+})
+@Check(
+  'chk_clinic_services_examination_kept',
+  'NOT "is_examination" OR "deleted_at" IS NULL',
 )
 export class ClinicService extends BaseEntity {
   @Column({ type: 'varchar', length: 120 })
@@ -27,6 +36,11 @@ export class ClinicService extends BaseEntity {
 
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
+
+  // The examination (created by the system): a patient's first visit. Online,
+  // a patient who has never attended can book this service only.
+  @Column({ type: 'boolean', default: false })
+  isExamination: boolean;
 
   @Column({ type: 'timestamptz', nullable: true })
   deletedAt: Date | null;

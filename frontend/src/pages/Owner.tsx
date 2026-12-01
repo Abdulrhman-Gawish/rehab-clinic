@@ -476,11 +476,22 @@ export function Services() {
   };
   const rows: any[] = res?.items ?? [];
   const c = ts.col;
+  // The built-in examination: the only service new patients can book online, so it must be bookable.
+  const exam = rows.find((s) => s.isExamination);
+  const examNotReady = exam && (!exam.isActive || exam.doctors.length === 0 || Number(exam.basePrice) === 0);
 
   return (
     <>
       <PageHeader title={t.nav.services} description={ts.subtitle} />
       <div className="stack-lg">
+        {examNotReady && (
+          <Alert
+            tone="warning" icon="stethoscope" title={ts.examinationSetupTitle}
+            actions={<Button size="sm" variant="primary" icon="pencil" onClick={() => edit(exam)}>{t.common.edit}</Button>}
+          >
+            {ts.examinationSetup(exam.name)}
+          </Alert>
+        )}
         <Card
           flush title={ts.title} icon="briefcase-medical" description={ts.footnote}
           actions={<Button variant="primary" icon="plus" onClick={openNew}>{ts.new}</Button>}
@@ -493,7 +504,14 @@ export function Services() {
             >
               {rows.map((s) => (
                 <tr key={s.id} className={s.isActive ? undefined : 'is-muted'}>
-                  <td><CellText sub={s.description}><span className="cell-strong">{s.name}</span></CellText></td>
+                  <td>
+                    <CellText sub={s.isExamination ? ts.examinationHint : s.description}>
+                      <span className="cluster">
+                        <span className="cell-strong">{s.name}</span>
+                        {s.isExamination && <Badge tone="brand" icon="stethoscope">{ts.examination}</Badge>}
+                      </span>
+                    </CellText>
+                  </td>
                   <td className="num">{t.common.minutes(fmtNumber(s.durationMinutes))}</td>
                   <td className="num">{fmtMoney(s.basePrice)}</td>
                   <td>
@@ -508,7 +526,9 @@ export function Services() {
                       <Button size="sm" variant={s.isActive ? 'ghost' : 'secondary'} onClick={() => toggle(s)}>
                         {s.isActive ? t.common.deactivate : t.common.activate}
                       </Button>
-                      <IconButton icon="trash" variant="danger" label={`${t.common.delete}: ${s.name}`} onClick={() => remove(s)} />
+                      {!s.isExamination && (
+                        <IconButton icon="trash" variant="danger" label={`${t.common.delete}: ${s.name}`} onClick={() => remove(s)} />
+                      )}
                     </div>
                   </td>
                 </tr>

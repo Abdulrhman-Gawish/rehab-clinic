@@ -1,6 +1,7 @@
-// Public booking (no login): doctor -> service or package -> date and time -> name and phone -> reference code.
+// Public booking (no login): name and phone -> doctor -> service or package -> date and time -> confirm -> reference
+// code. A phone that has never attended a visit (asked after the first step) books the examination service only.
 // Nothing is paid online. A picked package is only a request: reception sells it at the desk. The appointment type
-// is not asked here: reception asks the patient at check-in.
+// is not asked here: the examination is booked as one, any other service gets it from reception at check-in.
 import { useState, type FormEvent } from 'react';
 import { act, api, get, notify, qs } from '../api';
 import { fmtDate, fmtDateTime, fmtMoney, fmtNumber, fmtTime, fmtWeekday } from '../format';
@@ -42,42 +43,74 @@ function campaignTags(search: string): Utm | undefined {
   }
 }
 
+// The steps, in order.
+const DETAILS = 0;
+const DOCTOR = 1;
+const SERVICE = 2;
+const TIME = 3;
+const CONFIRM = 4;
+
 export function PublicBooking() {
   const { t } = useI18n();
   const tb = t.publicBooking;
   usePageTitle(tb.title);
   const [utm] = useState(() => campaignTags(window.location.search));
   const [doctors] = useLoad(() => get<any[]>('/public/doctors', { noAuth: true }), []);
-  const [doctorId, setDoctorId] = useState('');
-  const [serviceId, setServiceId] = useState('');
-  const [date, setDate] = useState(addDays(todayCairo(), 1));
-  const [startAt, setStartAt] = useState('');
+  const [packages] = useLoad(() => get<any[]>('/public/packages', { noAuth: true }), []);
+  const [step, setStep] = useState(DETAILS);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [done, setDone] = useState<any>(null);
-  const [step, setStep] = useState(0);
+  // From the details step (null: not asked yet, or the phone changed since). A first visit books the examination only.
+  const [firstVisit, setFirstVisit] = useState<boolean | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [doctorId, setDoctorId] = useState('');
+  const [serviceId, setServiceId] = useState('');
   // '' = no package (pay per session).
   const [packageId, setPackageId] = useState('');
-  const [packages] = useLoad(() => get<any[]>('/public/packages', { noAuth: true }), []);
-  const doctor = doctors?.find((d) => d.id === doctorId);
-  const service = doctor?.services.find((s: any) => s.id === serviceId);
-  // Packages this doctor offers (for a service the doctor offers), listed right under the services.
+  const [date, setDate] = useState(addDays(todayCairo(), 1));
+  const [startAt, setStartAt] = useState('');
+  const [done, setDone] = useState<any>(null);
+  const [sending, setSending] = useState(false);
+
+  // What this patient may book with a doctor: on a first visit, the examination only.
+  const servicesOf = (d: any): any[] => (d?.services ?? []).filter((s: any) => !firstVisit || s.isExamination);
+  const bookable = (doctors ?? []).filter((d) => servicesOf(d).length > 0);
+  const doctor = bookable.find((d) => d.id === doctorId);
+  const services = servicesOf(doctor);
+  const service = services.find((s) => s.id === serviceId);
+  // Packages this doctor offers for a service the patient may book, listed right under the services.
   const offered = (packages ?? []).filter((p) => (p.allDoctors || p.doctors.some((d: any) => d.id === doctorId))
-    && doctor?.services.some((s: any) => s.id === p.service.id));
+    && services.some((s) => s.id === p.service.id));
   const pkg = offered.find((p) => p.id === packageId);
   // Picking a service clears the package; picking a package also picks its service.
   const pick = (nextServiceId: string, nextPackageId: string) => {
     setServiceId(nextServiceId); setPackageId(nextPackageId); setStartAt('');
-    setStep(2);
+    setStep(TIME);
   };
   const [slots, , slotsLoading] = useLoad(
     () => (doctorId && serviceId ? get<any[]>(`/public/doctors/${doctorId}/slots${qs({ serviceId, date })}`, { noAuth: true }) : Promise.resolve([])),
     [doctorId, serviceId, date],
   );
-  const steps = [tb.steps.doctor, tb.steps.service, tb.steps.time, tb.steps.details];
+  const steps = [tb.steps.details, tb.steps.doctor, tb.steps.service, tb.steps.time, tb.steps.confirm];
+  // Nothing past the details until they are sent, and each step needs the choices before it.
+  const current = firstVisit === null ? DETAILS
+    : step >= CONFIRM && !(startAt && service) ? TIME
+    : step >= TIME && !service ? SERVICE
+    : step >= SERVICE && !doctor ? DOCTOR
+    : step;
   const today = todayCairo();
 
-  const [sending, setSending] = useState(false);
+  const sendDetails = async (e: FormEvent) => {
+    e.preventDefault();
+    if (checking) return;
+    setChecking(true);
+    const ok = await act(async () => {
+      const res = await api<{ firstVisit: boolean }>('POST', '/public/appointments/first-visit', { phone }, { noAuth: true });
+      setFirstVisit(res.firstVisit);
+    });
+    setChecking(false);
+    if (ok) setStep(DOCTOR);
+  };
   const book = async (e: FormEvent) => {
     e.preventDefault();
     if (sending) return;
@@ -85,7 +118,7 @@ export function PublicBooking() {
     await act(async () => setDone(await api('POST', '/public/appointments', { name, phone, doctorId, serviceId, startAt, packageId: packageId || undefined, utm }, { noAuth: true })));
     setSending(false);
   };
-  const again = () => { setDone(null); setStartAt(''); setPackageId(''); setStep(serviceId ? 2 : 0); };
+  const again = () => { setDone(null); setStartAt(''); setPackageId(''); setStep(service ? TIME : DOCTOR); };
   const copy = async () => {
     try { await navigator.clipboard.writeText(done.referenceCode); notify(tb.copied); } catch { /* clipboard blocked: the code stays on screen */ }
   };
@@ -130,17 +163,45 @@ export function PublicBooking() {
     <>
       {banner}
       <div className="booking">
-        <Stepper steps={steps} current={step} onStep={setStep} />
+        <Stepper steps={steps} current={current} onStep={setStep} />
 
-        {step === 0 && (
+        {current === DETAILS && (
+          <Card variant="marketing">
+            <h2 className="booking__step-title">{tb.detailsTitle}</h2>
+            <form className="stack" onSubmit={sendDetails}>
+              <div className="form-grid form-grid--2">
+                <Field label={tb.name}>
+                  <Input autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
+                </Field>
+                <Field label={tb.phone} hint={tb.phoneHint}>
+                  <span className="input-wrap">
+                    <Icon name="phone" />
+                    <Input
+                      type="tel" dir="ltr" inputMode="tel" autoComplete="tel" required value={phone}
+                      onChange={(e) => { setPhone(e.target.value); setFirstVisit(null); }}
+                    />
+                  </span>
+                </Field>
+              </div>
+              <p className="text-body-sm text-muted">{tb.detailsHint}</p>
+              <div className="booking__nav booking__nav--end">
+                <Button type="submit" variant="primary" size="lg" iconEnd="arrow-right" loading={checking} disabled={!name.trim() || !phone.trim()}>
+                  {t.common.next}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        )}
+
+        {current === DOCTOR && (
           <Card variant="marketing">
             <h2 className="booking__step-title">{tb.doctorTitle}</h2>
-            {!doctors ? <Loading /> : doctors.length === 0 ? <EmptyState icon="stethoscope" title={tb.noDoctors} /> : (
+            {!doctors ? <Loading /> : bookable.length === 0 ? <EmptyState icon="stethoscope" title={tb.noDoctors} /> : (
               <div className="choice-grid">
-                {doctors.map((d) => (
+                {bookable.map((d) => (
                   <ChoiceCard
                     key={d.id} name="doctor" checked={doctorId === d.id}
-                    onChange={() => { setDoctorId(d.id); setServiceId(''); setStartAt(''); setPackageId(''); setStep(1); }}
+                    onChange={() => { setDoctorId(d.id); setServiceId(''); setStartAt(''); setPackageId(''); setStep(SERVICE); }}
                   >
                     <div className="booking-choice__head">
                       <Avatar name={d.name} size={48} />
@@ -154,15 +215,21 @@ export function PublicBooking() {
                 ))}
               </div>
             )}
+            <div className="booking__nav">
+              <Button variant="ghost" icon="arrow-left" onClick={() => setStep(DETAILS)}>{tb.back}</Button>
+            </div>
           </Card>
         )}
 
-        {step === 1 && doctor && (
+        {current === SERVICE && doctor && (
           <Card variant="marketing">
             <h2 className="booking__step-title">{tb.serviceTitle}</h2>
+            {firstVisit && (
+              <Alert className="booking__first-visit" tone="info" icon="stethoscope" title={tb.firstVisitTitle}>{tb.firstVisitText}</Alert>
+            )}
             <h3 className="booking__group-title"><Icon name="clipboard-check" />{tb.singleSessions}</h3>
             <div className="choice-grid">
-              {doctor.services.map((s: any) => (
+              {services.map((s: any) => (
                 <ChoiceCard key={s.id} name="service" checked={serviceId === s.id && !packageId} onChange={() => pick(s.id, '')}>
                   <div className="booking-choice__name">{s.name}</div>
                   <div className="booking-choice__meta"><Icon name="clock" size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> {t.common.minutes(fmtNumber(s.durationMinutes))}</div>
@@ -191,12 +258,12 @@ export function PublicBooking() {
             </>}
             {packageId && <Alert className="booking__hint" tone="info">{tb.packageHint}</Alert>}
             <div className="booking__nav">
-              <Button variant="ghost" icon="arrow-left" onClick={() => setStep(0)}>{tb.back}</Button>
+              <Button variant="ghost" icon="arrow-left" onClick={() => setStep(DOCTOR)}>{tb.back}</Button>
             </div>
           </Card>
         )}
 
-        {step === 2 && serviceId && (
+        {current === TIME && service && (
           <Card variant="marketing">
             <h2 className="booking__step-title">{tb.timeTitle}</h2>
             <div className="stack-lg">
@@ -215,7 +282,7 @@ export function PublicBooking() {
                   {slots?.map((s) => (
                     <button
                       key={s.startAt} type="button" className="slot" aria-pressed={startAt === s.startAt}
-                      onClick={() => { setStartAt(s.startAt); setStep(3); }}
+                      onClick={() => { setStartAt(s.startAt); setStep(CONFIRM); }}
                     >
                       {fmtTime(s.startAt)}
                     </button>
@@ -224,46 +291,31 @@ export function PublicBooking() {
               )}
             </div>
             <div className="booking__nav">
-              <Button variant="ghost" icon="arrow-left" onClick={() => setStep(1)}>{tb.back}</Button>
-              {startAt && <Button variant="primary" iconEnd="arrow-right" onClick={() => setStep(3)}>{t.common.next}</Button>}
+              <Button variant="ghost" icon="arrow-left" onClick={() => setStep(SERVICE)}>{tb.back}</Button>
+              {startAt && <Button variant="primary" iconEnd="arrow-right" onClick={() => setStep(CONFIRM)}>{t.common.next}</Button>}
             </div>
           </Card>
         )}
 
-        {step === 3 && startAt && (
-          <div className="booking__layout">
-            <Card variant="marketing">
-              <h2 className="booking__step-title">{tb.detailsTitle}</h2>
-              <form className="stack" onSubmit={book}>
-                <Field label={tb.name}>
-                  <Input autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
-                </Field>
-                <Field label={tb.phone} hint={tb.phoneHint}>
-                  <span className="input-wrap">
-                    <Icon name="phone" />
-                    <Input type="tel" dir="ltr" inputMode="tel" autoComplete="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
-                  </span>
-                </Field>
-                <div className="booking__nav">
-                  <Button variant="ghost" icon="arrow-left" onClick={() => setStep(2)}>{tb.back}</Button>
-                  <Button type="submit" variant="primary" size="lg" icon="calendar-check" loading={sending} disabled={!name.trim() || !phone.trim()}>{tb.book}</Button>
-                </div>
-              </form>
-            </Card>
-            <aside className="booking__aside">
-              <Card title={tb.summary} icon="calendar" variant="muted">
-                <div className="stack">
-                  <DescriptionList items={[
-                    [tb.summaryDoctor, doctor?.name],
-                    pkg ? [tb.summaryPackage, pkg.name] : [tb.summaryService, service?.name],
-                    [tb.summaryTime, <>{fmtWeekday(dayOfWeek(date))} {fmtDate(date)} · {fmtTime(startAt)}</>],
-                    [tb.summaryPrice, pkg ? fmtMoney(pkg.sellingPrice) : service && fmtMoney(service.price)],
-                  ]} />
-                  <p className="text-body-sm text-muted">{pkg ? tb.packageHint : tb.payAtClinic}</p>
-                </div>
-              </Card>
-            </aside>
-          </div>
+        {current === CONFIRM && service && (
+          <Card variant="marketing">
+            <h2 className="booking__step-title">{tb.confirmTitle}</h2>
+            <form className="stack" onSubmit={book}>
+              <DescriptionList columns={2} items={[
+                [tb.summaryName, name],
+                [tb.summaryPhone, <Ltr>{phone}</Ltr>],
+                [tb.summaryDoctor, doctor?.name],
+                pkg ? [tb.summaryPackage, pkg.name] : [tb.summaryService, service.name],
+                [tb.summaryTime, <>{fmtWeekday(dayOfWeek(date))} {fmtDate(date)} · {fmtTime(startAt)}</>],
+                [tb.summaryPrice, fmtMoney(pkg ? pkg.sellingPrice : service.price)],
+              ]} />
+              <p className="text-body-sm text-muted">{pkg ? tb.packageHint : tb.payAtClinic}</p>
+              <div className="booking__nav">
+                <Button variant="ghost" icon="arrow-left" onClick={() => setStep(TIME)}>{tb.back}</Button>
+                <Button type="submit" variant="primary" size="lg" icon="calendar-check" loading={sending}>{tb.book}</Button>
+              </div>
+            </form>
+          </Card>
         )}
       </div>
     </>

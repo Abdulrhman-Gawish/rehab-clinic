@@ -269,6 +269,8 @@ a.site-utility__item:hover { color: var(--color-text-link); }
 .booking__group-title:first-child { margin-block-start: 0; }
 .booking__group-title .icon { color: var(--color-brand); }
 .booking__nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); margin-block-start: var(--space-6); }
+.booking__nav--end { justify-content: flex-end; }
+.booking__first-visit { margin-block-end: var(--space-5); }
 .booking__layout { display: grid; gap: var(--space-6); align-items: start; }
 @media (min-width: 1024px) { .booking__layout { grid-template-columns: minmax(0, 1fr) 340px; } }
 .booking__aside { position: sticky; top: calc(var(--header-h) + var(--space-4)); }

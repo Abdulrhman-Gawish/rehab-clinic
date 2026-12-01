@@ -115,13 +115,13 @@ export class ClinicServicesController {
   @ApiOperation({
     summary: 'Delete for good (deactivate hides it only for a while)',
     description:
-      'The row stays for history (visits, invoices), but it is gone from every list and can never be activated again. Its doctor assignments are removed. 422 SERVICE_HAS_PACKAGES while packages of it exist.',
+      'The row stays for history (visits, invoices), but it is gone from every list and can never be activated again. Its doctor assignments are removed. 422 SERVICE_HAS_PACKAGES while packages of it exist; 422 SERVICE_IS_EXAMINATION for the built-in examination service (it can be edited and deactivated, never deleted).',
   })
   @ApiNoContentResponse()
   @ApiNotFoundResponse({ type: ErrorResponseDto })
   @ApiUnprocessableEntityResponse({
     type: ErrorResponseDto,
-    description: 'SERVICE_HAS_PACKAGES',
+    description: 'SERVICE_HAS_PACKAGES, SERVICE_IS_EXAMINATION',
   })
   remove(
     @Param('id', ParseUUIDPipe) id: string,

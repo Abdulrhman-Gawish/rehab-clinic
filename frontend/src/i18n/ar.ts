@@ -203,6 +203,8 @@ export const ar: Messages = {
       PACKAGE_INVOICE: 'هذه الفاتورة تخص بيع باقة.',
       RESTORE_NOT_ALLOWED: 'لا يمكن استرجاع هذه الجلسة.',
       SERVICE_HAS_PACKAGES: 'احذف باقات هذه الخدمة أو انقلها أولًا.',
+      SERVICE_IS_EXAMINATION: 'خدمة الكشف خدمة أساسية: يمكن تعديلها أو إيقافها، ولا يمكن حذفها.',
+      FIRST_VISIT_EXAMINATION_ONLY: 'زيارتك الأولى تبدأ بالكشف. من فضلك اختر خدمة الكشف.',
       DOCTOR_HAS_APPOINTMENTS: 'لدى هذا الطبيب مواعيد قادمة؛ ألغِها أو انقلها أولًا.',
       SOURCE_ALREADY_RECORDED: 'هذا المصدر مسجل بالفعل لهذا المريض.',
       SOURCE_IN_USE: 'لدى المريض إحالة طبيب نشطة؛ أنهِ الإحالة قبل حذف هذا المصدر.',

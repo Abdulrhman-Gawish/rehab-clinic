@@ -25,6 +25,7 @@ import {
   insertAppointment,
   insertPatient,
   insertService,
+  insertVisit,
   insertWeeklySchedule,
 } from './utils/factories.js';
 import {
@@ -469,6 +470,21 @@ describe('Packages (e2e)', () => {
     beforeEach(async () => {
       await insertWeeklySchedule(ctx.dataSource, doctorA.doctorId);
       await insertWeeklySchedule(ctx.dataSource, doctorB.doctorId);
+      // Returning patients (attended once): a first visit could book the
+      // examination only.
+      for (const [name, phone] of [
+        ['Omar Online', '+201012345678'],
+        ['Nour Online', '+201112345678'],
+      ]) {
+        const returning = await insertPatient(ctx.dataSource, name, phone);
+        await insertVisit(ctx.dataSource, {
+          patientId: returning.id,
+          doctorId: doctorA.doctorId,
+          serviceId: physioId,
+          attendedById: receptionist.id,
+          attendedAt: new Date('2026-10-01T10:00:00+02:00'),
+        });
+      }
     });
 
     it('the patient can pick a package; reception sees the request, nothing is sold', async () => {

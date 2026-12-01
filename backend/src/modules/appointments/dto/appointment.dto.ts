@@ -185,8 +185,25 @@ export class UtmTagsDto {
   term?: string | null;
 }
 
-// No appointment type: the patient does not choose it online. Reception asks
-// for it at check-in (POST /appointments/:id/attend).
+// POST /public/appointments/first-visit: the first step of the website
+// booking (the patient's details), before any service is shown.
+export class PublicFirstVisitDto {
+  @ApiProperty(PHONE_DOC)
+  @EgyptianMobile()
+  phone: string;
+}
+
+export class PublicFirstVisitResponseDto {
+  @ApiProperty({
+    description:
+      'true: this phone has never attended a visit at the clinic (unknown, or booked but never came), so only the examination service can be booked online (services with isExamination in GET /public/doctors). Nothing else about the patient is returned.',
+  })
+  firstVisit: boolean;
+}
+
+// No appointment type: the patient does not choose it online. Booking the
+// examination service sets EXAMINATION; any other service has none until
+// reception asks for it at check-in (POST /appointments/:id/attend).
 export class PublicBookingDto {
   @PersonNameField()
   name: string;

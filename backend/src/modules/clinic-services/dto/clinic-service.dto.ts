@@ -139,6 +139,12 @@ export class ClinicServiceResponseDto {
   isActive: boolean;
 
   @ApiProperty({
+    description:
+      'The built-in examination service (created by the system, never deleted): online, a patient who has never attended can book only this one',
+  })
+  isExamination: boolean;
+
+  @ApiProperty({
     type: [UserRefDto],
     description: 'Doctors offering the service ({ id: doctor id, name })',
   })
@@ -162,6 +168,7 @@ export class ClinicServiceResponseDto {
       durationMinutes: service.durationMinutes,
       basePrice: service.basePrice,
       isActive: service.isActive,
+      isExamination: service.isExamination,
       doctors,
       createdAt: service.createdAt,
       updatedAt: service.updatedAt,

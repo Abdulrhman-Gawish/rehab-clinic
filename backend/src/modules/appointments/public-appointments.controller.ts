@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Ip,
   Param,
   ParseUUIDPipe,
@@ -23,12 +25,15 @@ import { Public } from '../../common/decorators/public.decorator.js';
 import {
   ThrottlePublic,
   ThrottlePublicBooking,
+  ThrottlePublicFirstVisit,
 } from '../../common/decorators/throttle.decorators.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { AvailabilityService } from './availability/availability.service.js';
 import {
   PublicBookingDto,
   PublicBookingResponseDto,
+  PublicFirstVisitDto,
+  PublicFirstVisitResponseDto,
 } from './dto/appointment.dto.js';
 import { PublicSlotsQueryDto, SlotDto } from './dto/availability.dto.js';
 import { PublicBookingService } from './public-booking.service.js';
@@ -69,11 +74,26 @@ export class PublicSlotsController {
 export class PublicBookingController {
   constructor(private readonly booking: PublicBookingService) {}
 
+  @Post('first-visit')
+  @HttpCode(HttpStatus.OK)
+  @ThrottlePublicFirstVisit()
+  @ApiOperation({
+    summary: 'First step of the website booking: is this a first visit?',
+    description:
+      'firstVisit: true when the phone has never attended a visit at the clinic; then only the examination service can be booked online. The phone goes in the body (never in a URL), and the answer says nothing else about the patient. 10 per 15 minutes per IP.',
+  })
+  @ApiOkResponse({ type: PublicFirstVisitResponseDto })
+  async firstVisit(
+    @Body() dto: PublicFirstVisitDto,
+  ): Promise<PublicFirstVisitResponseDto> {
+    return { firstVisit: await this.booking.firstVisit(dto.phone) };
+  }
+
   @Post()
   @ApiOperation({
     summary: 'Book online (PENDING until reception confirms)',
     description:
-      'The response contains only the booking itself, never patient data. The patient does not choose the appointment type: reception asks for it at check-in.',
+      'The response contains only the booking itself, never patient data. A phone that has never attended a visit can book the examination service only (422 FIRST_VISIT_EXAMINATION_ONLY; see POST /public/appointments/first-visit). The patient does not choose the appointment type: the examination is booked as EXAMINATION, any other service has none until reception asks for it at check-in.',
   })
   @ApiCreatedResponse({ type: PublicBookingResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
@@ -83,7 +103,8 @@ export class PublicBookingController {
   })
   @ApiUnprocessableEntityResponse({
     type: ErrorResponseDto,
-    description: 'OUTSIDE_SCHEDULE, DATE_OUT_OF_RANGE or SERVICE_NOT_OFFERED',
+    description:
+      'OUTSIDE_SCHEDULE, DATE_OUT_OF_RANGE, SERVICE_NOT_OFFERED or FIRST_VISIT_EXAMINATION_ONLY',
   })
   book(
     @Body() dto: PublicBookingDto,
