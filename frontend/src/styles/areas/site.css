@@ -136,7 +136,8 @@ a.site-utility__item:hover { color: var(--color-text-link); }
    Home
    ========================================================= */
 .hero { position: relative; isolation: isolate; overflow: hidden; color: var(--color-text-inverse); background: var(--color-green-900); }
-.hero__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.hero__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: 0; transition: opacity 0.9s ease; }
+.hero__bg.is-active { opacity: 1; }
 .hero::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(to right, rgba(17, 61, 32, 0.88), rgba(17, 61, 32, 0.55) 60%, rgba(17, 61, 32, 0.3));
@@ -162,11 +163,29 @@ a.site-utility__item:hover { color: var(--color-text-link); }
 .hero__portrait { display: none; }
 @media (min-width: 1024px) {
   .hero__portrait {
-    display: block; justify-self: end; width: min(100%, 360px); aspect-ratio: 4 / 5; overflow: hidden;
+    position: relative; display: block; justify-self: end; width: min(100%, 360px); aspect-ratio: 4 / 5; overflow: hidden;
     border-radius: var(--radius-xl); background: var(--color-neutral-100); box-shadow: var(--shadow-xl);
     border: 6px solid rgba(255, 255, 255, 0.18);
   }
-  .hero__portrait img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .hero__portrait img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top;
+    opacity: 0; transition: opacity 0.9s ease;
+  }
+  .hero__portrait img.is-active { opacity: 1; }
+}
+.hero__dots {
+  position: absolute; inset-inline: 0; bottom: calc(var(--space-16) + var(--space-4)); z-index: 1;
+  display: flex; justify-content: center; gap: var(--space-2);
+}
+.hero__dot {
+  width: 10px; height: 10px; padding: 0; border: 0; border-radius: var(--radius-full); cursor: pointer;
+  background: rgba(255, 255, 255, 0.45); transition: width 0.3s ease, background-color 0.3s ease;
+}
+.hero__dot:hover { background: rgba(255, 255, 255, 0.75); }
+.hero__dot.is-active { width: 28px; background: var(--color-accent); }
+.hero__dot:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .hero__bg, .hero__portrait img, .hero__dot { transition: none; }
 }
 
 /* Statistics strip overlapping the hero (brand pattern). */
