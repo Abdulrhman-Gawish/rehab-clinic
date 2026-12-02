@@ -14,6 +14,9 @@
    four actions form a 2 x 2 grid. */
 .review-client { min-width: 10rem; }
 .review-client .person__meta { white-space: nowrap; }
+/* A previous work's title (no avatar). */
+.review-title { display: grid; gap: 4px; justify-items: start; max-width: 20rem; }
+.review-title .badge { white-space: normal; }
 .table .actions > .review-row-actions { display: grid; grid-template-columns: repeat(2, auto); gap: 4px; justify-content: end; }
 
 /* Two lines of the review in the table; the whole text is in the view dialog. */

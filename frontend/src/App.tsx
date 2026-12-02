@@ -9,6 +9,8 @@ import { Login } from './pages/Login';
 import { Home } from './pages/Home';
 import { PublicBooking } from './pages/PublicBooking';
 import { BlogAdmin, PublicBlog, PublicBlogPost } from './pages/Blog'; // its editor library loads on demand
+import { About, Contact } from './pages/SitePages';
+import { PublicShowcase, PublicShowcaseItem } from './pages/Showcase';
 
 // Staff pages load on demand (StaffLayout wraps them in Suspense), so the public website stays small.
 function lazyPage<M>(load: () => Promise<M>, name: keyof M) {
@@ -40,6 +42,8 @@ const Salaries = lazyPage(() => import('./pages/Salaries'), 'Salaries');
 const Employees = lazyPage(() => import('./pages/Employees'), 'Employees');
 const ClientReviews = lazyPage(() => import('./pages/ClientReviews'), 'ClientReviews');
 const ClientReviewForm = lazyPage(() => import('./pages/ClientReviews'), 'ClientReviewForm');
+const PreviousWorks = lazyPage(() => import('./pages/ClientReviews'), 'PreviousWorks');
+const PreviousWorkForm = lazyPage(() => import('./pages/ClientReviews'), 'PreviousWorkForm');
 
 export { homeFor };
 
@@ -50,7 +54,7 @@ function Staff() {
 }
 
 /**
- * Pages about salaries (doctors' and employees') and the client reviews: the OWNER only. The API refuses everyone else
+ * Pages about salaries (doctors' and employees'), the client reviews and the previous works: the OWNER only. The API refuses everyone else
  * anyway; this only keeps another role from landing on an empty page: they go to their own home.
  */
 function OwnerOnly({ children }: { children: ReactNode }) {
@@ -86,6 +90,13 @@ export function App() {
           <Route path="/book" element={<PublicBooking />} />
           <Route path="/blog" element={<PublicBlog />} />
           <Route path="/blog/:id" element={<PublicBlogPost />} />
+          {/* One page for both: the key starts it over when the visitor switches between them. */}
+          <Route path="/works" element={<PublicShowcase key="works" kind="works" />} />
+          <Route path="/works/:id" element={<PublicShowcaseItem key="works" kind="works" />} />
+          <Route path="/reviews" element={<PublicShowcase key="reviews" kind="reviews" />} />
+          <Route path="/reviews/:id" element={<PublicShowcaseItem key="reviews" kind="reviews" />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
         </Route>
         <Route path="/login" element={<Login />} />
 
@@ -124,6 +135,9 @@ export function App() {
           <Route path="/owner/reviews" element={<OwnerOnly><ClientReviews /></OwnerOnly>} />
           <Route path="/owner/reviews/new" element={<OwnerOnly><ClientReviewForm /></OwnerOnly>} />
           <Route path="/owner/reviews/:id/edit" element={<OwnerOnly><ClientReviewForm /></OwnerOnly>} />
+          <Route path="/owner/works" element={<OwnerOnly><PreviousWorks /></OwnerOnly>} />
+          <Route path="/owner/works/new" element={<OwnerOnly><PreviousWorkForm /></OwnerOnly>} />
+          <Route path="/owner/works/:id/edit" element={<OwnerOnly><PreviousWorkForm /></OwnerOnly>} />
         </Route>
 
         <Route element={getSession() ? <StaffLayout /> : <PublicLayout />}>

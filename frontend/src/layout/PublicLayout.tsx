@@ -13,10 +13,14 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { homeFor } from './StaffLayout';
 import '../styles/areas/site.css';
 
+// The main menu, in the legacy website's order. Booking is the header's "Book now" button.
 const LINKS: { to: string; label: (t: Messages) => string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: (t) => t.site.home, icon: 'home', end: true },
-  { to: '/book', label: (t) => t.site.book, icon: 'calendar-plus' },
+  { to: '/contact', label: (t) => t.site.contact, icon: 'phone' },
   { to: '/blog', label: (t) => t.site.blog, icon: 'file-text' },
+  { to: '/works', label: (t) => t.site.works, icon: 'award' },
+  { to: '/reviews', label: (t) => t.site.reviews, icon: 'message' },
+  { to: '/about', label: (t) => t.site.aboutUs, icon: 'info' },
 ];
 
 const SOCIAL: { key: keyof typeof SITE.social; icon: IconName }[] = [
@@ -128,7 +132,7 @@ export function PublicLayout() {
           <div className="site-header__actions">
             <div className="site-header__desktop">
               <LanguageSwitcher />
-              {account}
+              <span className="site-header__account">{account}</span>
             </div>
             <ButtonLink to="/book" variant="primary" icon="calendar" className="site-header__book">{t.site.bookNow}</ButtonLink>
             <IconButton
@@ -180,6 +184,7 @@ export function PublicLayout() {
             <h2 className="site-footer__title">{t.site.quickLinks}</h2>
             <ul className="site-footer__list">
               {LINKS.map((l) => <li key={l.to}><Link to={l.to}>{l.label(t)}</Link></li>)}
+              <li><Link to="/book">{t.site.book}</Link></li>
               <li>{user ? <Link to={homeFor(user.role)}>{t.shell.dashboard}</Link> : <Link to="/login">{t.shell.staffLogin}</Link>}</li>
             </ul>
           </div>

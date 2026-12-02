@@ -26,6 +26,7 @@ import {
 } from '../../../common/decorators/transform.decorators.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto.js';
 import { UserRefDto } from '../../../common/dto/user-ref.dto.js';
+import { BlogCategory } from '../../blog/blog.enums.js';
 import { PersonNameField } from '../../users/dto/user.dto.js';
 import {
   REVIEW_ATTACHMENTS_MAX,
@@ -105,7 +106,7 @@ export class CreateClientReviewDto {
 
   @ApiPropertyOptional({
     default: false,
-    description: 'Meant for the website (nothing public reads it yet)',
+    description: 'Shown on the website (text, pictures and video)',
   })
   @OptionalNotNull()
   @ToBoolean()
@@ -184,6 +185,37 @@ export class ListClientReviewsQueryDto extends PaginationQueryDto {
   isPublished?: boolean;
 }
 
+// A previous work: the same fields (`clientName` is its title) and a category.
+export class CreatePreviousWorkDto extends CreateClientReviewDto {
+  @ApiProperty({ enum: BlogCategory })
+  @IsEnum(BlogCategory)
+  category: BlogCategory;
+}
+
+export class UpdatePreviousWorkDto extends UpdateClientReviewDto {
+  @ApiPropertyOptional({ enum: BlogCategory })
+  @OptionalNotNull()
+  @IsEnum(BlogCategory)
+  category?: BlogCategory;
+}
+
+export class ListPreviousWorksQueryDto extends ListClientReviewsQueryDto {
+  @ApiPropertyOptional({ enum: BlogCategory })
+  @IsOptional()
+  @IsEnum(BlogCategory)
+  category?: BlogCategory;
+}
+
+// The website's lists: published entries only, newest first.
+export class ListPublicClientReviewsQueryDto extends PaginationQueryDto {}
+
+export class ListPublicPreviousWorksQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: BlogCategory })
+  @IsOptional()
+  @IsEnum(BlogCategory)
+  category?: BlogCategory;
+}
+
 // ---------- Outputs ----------
 
 // The file itself: GET /client-reviews/:id/attachments/:attachmentId. The
@@ -213,8 +245,14 @@ export class ClientReviewSummaryDto {
   @ApiProperty({ enum: ClientReviewType })
   reviewType: ClientReviewType;
 
-  @ApiProperty()
+  @ApiProperty({ description: "The client's name; a previous work's title" })
   clientName: string;
+
+  @ApiPropertyOptional({
+    enum: BlogCategory,
+    description: 'Previous works only',
+  })
+  category?: BlogCategory;
 
   @ApiProperty()
   content: string;
@@ -244,4 +282,60 @@ export class ClientReviewResponseDto extends ClientReviewSummaryDto {
     description: 'Oldest first',
   })
   attachments: ClientReviewAttachmentDto[];
+}
+
+// ---------- Website ----------
+
+// A picture or the video of a published entry, streamed by
+// GET /public/{client-reviews|previous-works}/:id/files/:fileId.
+export class PublicMediaDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'video/mp4' })
+  mimeType: string;
+}
+
+// A published client review or previous work. PDFs stay private.
+export class PublicClientReviewDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ enum: ClientReviewType })
+  reviewType: ClientReviewType;
+
+  @ApiProperty({ description: "The client's name; a previous work's title" })
+  clientName: string;
+
+  @ApiPropertyOptional({
+    enum: BlogCategory,
+    description: 'Previous works only',
+  })
+  category?: BlogCategory;
+
+  @ApiProperty()
+  content: string;
+
+  @ApiProperty({ type: [String] })
+  keywords: string[];
+
+  @ApiProperty({
+    type: PublicMediaDto,
+    nullable: true,
+    description: 'The video of a VIDEO entry',
+  })
+  video: PublicMediaDto | null;
+
+  @ApiProperty({
+    type: [PublicMediaDto],
+    description:
+      "Oldest first; the first is the card's picture (a video's poster)",
+  })
+  images: PublicMediaDto[];
+
+  @ApiProperty({ example: '2026-11-23T12:00:00+02:00' })
+  createdAt: string;
+
+  @ApiProperty({ example: '2026-11-23T12:00:00+02:00' })
+  updatedAt: string;
 }

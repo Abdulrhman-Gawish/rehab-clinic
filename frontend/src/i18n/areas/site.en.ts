@@ -1,4 +1,4 @@
-// Public website and login: home, booking, blog.
+// Public website and login: home, booking, blog, about, contact, client reviews and previous works.
 // English text; the Arabic file has exactly the same shape (checked by tsc and npm run i18n:check).
 export const siteEn = {
   // The public frame: header, menu, footer, WhatsApp button.
@@ -7,6 +7,9 @@ export const siteEn = {
     home: 'Home',
     book: 'Book an appointment',
     blog: 'Blog',
+    works: 'Our work',
+    reviews: 'Client reviews',
+    aboutUs: 'About us',
     bookNow: 'Book now',
     address: 'Golden Mall, Central Axis, 6th of October City (above Raslan restaurant and Misr pharmacies)',
     about: 'Physical therapy and rehabilitation led by consultant physiotherapists, with modern equipment and a plan for every patient.',
@@ -65,6 +68,77 @@ export const siteEn = {
     allPosts: 'All articles',
     ctaTitle: 'Ready to start your recovery?',
     ctaText: 'Book online in a minute. The clinic calls you to confirm your appointment.',
+  },
+
+  // About us (pages/SitePages.tsx).
+  aboutPage: {
+    title: 'About us',
+    text: 'Physical therapy and rehabilitation in 6th of October City, with specialists, modern equipment and a plan for every patient.',
+    receptionAlt: 'The reception of Rehab Center for Physical Therapy',
+    introKicker: 'About our center',
+    introTitle: 'Rehab Center for Physical Therapy',
+    offerings: [
+      'Rehabilitation of all bone and joint injuries',
+      'Rehabilitation of nerve conditions and all kinds of paralysis',
+      'Spot slimming and body shaping',
+      'Rehabilitation of spinal curvature',
+      'A complete gym for therapeutic exercise',
+      'Rehabilitation of stiff vertebrae and spine injuries',
+      'Manual therapy and chiropractic',
+      'A section for women only',
+    ],
+    expertiseTitle: 'Our expertise',
+    expertise: {
+      ortho: { title: 'Bones and joints', text: 'We specialise in bones and joints, with modern techniques that increase flexibility, reduce pain and improve movement.' },
+      neuro: { title: 'Nerves and paralysis', text: 'Specialised treatment of nerve conditions and paralysis, with the latest techniques to improve movement and bring back motor function.' },
+      shaping: { title: 'Slimming and body shaping', text: 'Slimming and body-shaping programmes with advanced techniques that improve your figure and your general health.' },
+      manual: { title: 'Manual therapy', text: "Specialised hands-on treatment that improves movement and relieves pain, with techniques that speed up recovery and restore the body's balance." },
+    },
+  },
+
+  // Contact us (pages/SitePages.tsx): the clinic's details, no form.
+  contactPage: {
+    title: 'Contact us',
+    text: 'Call us, message us on WhatsApp or visit us. To see a doctor, book online in a minute.',
+    location: 'Our location',
+    email: 'Email',
+    phones: 'Phone',
+    whatsappTitle: 'WhatsApp',
+    whatsappText: 'The quickest way to ask us anything.',
+    whatsappAction: 'Message us',
+    followTitle: 'Follow us',
+    followText: "Tips, news and our patients' stories.",
+    mapTitle: 'Find us',
+    mapFrame: 'Rehab Center on Google Maps',
+    openMap: 'Open in Google Maps',
+  },
+
+  // The public pages of client reviews and previous works (pages/Showcase.tsx).
+  showcase: {
+    reviews: {
+      title: 'Client reviews',
+      text: 'Our patients tell their own stories of recovery at Rehab.',
+      empty: 'No reviews here yet.',
+      back: 'All reviews',
+      notFound: 'This review does not exist.',
+      more: 'More reviews',
+    },
+    works: {
+      title: 'Our work',
+      text: 'Cases we treated, and how our rehabilitation programmes work.',
+      empty: 'No work here yet.',
+      back: 'All our work',
+      notFound: 'This work does not exist.',
+      more: 'More of our work',
+    },
+    filter: 'Category',
+    all: 'All categories',
+    showMore: 'Show more',
+    watch: 'Watch the video',
+    readMore: 'Read more',
+    keywords: 'Keywords',
+    photo: (n: string) => `Picture ${n}`,
+    videoUnsupported: "This browser can't play the video.",
   },
 
   login: {

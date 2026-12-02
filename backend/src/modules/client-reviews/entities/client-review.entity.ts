@@ -2,21 +2,27 @@ import {
   Check,
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
   type Relation,
 } from 'typeorm';
 import { BaseEntity } from '../../../common/entities/base.entity.js';
+import { BlogCategory } from '../../blog/blog.enums.js';
 import { User } from '../../users/entities/user.entity.js';
-import { ClientReviewType } from '../client-reviews.enums.js';
+import {
+  ClientReviewSection,
+  ClientReviewType,
+} from '../client-reviews.enums.js';
 import { ClientReviewAttachment } from './client-review-attachment.entity.js';
 
 /**
- * A client's review (testimonial), managed by the OWNER only. `isPublished`
- * marks the reviews meant for the website; nothing public reads them yet.
- * deleted_at removes the review for good (the row and its files stay).
- * Only a VIDEO review may have no text ('').
+ * A client's review (testimonial) or a previous work of the clinic (see
+ * ClientReviewSection), managed by the OWNER only. The published ones are on
+ * the website: their text, pictures and video (never their PDFs).
+ * deleted_at removes the entry for good (the row and its files stay).
+ * Only a VIDEO entry may have no text ('').
  */
 @Entity('client_reviews')
 @Check('chk_client_reviews_keywords_count', 'cardinality("keywords") <= 20')
@@ -24,7 +30,19 @@ import { ClientReviewAttachment } from './client-review-attachment.entity.js';
   'chk_client_reviews_content',
   `"review_type" = 'VIDEO' OR "content" <> ''`,
 )
+@Check(
+  'chk_client_reviews_category',
+  `("section" = 'PREVIOUS_WORK') = ("category" IS NOT NULL)`,
+)
+@Index('idx_client_reviews_section_created', ['section', 'createdAt'])
 export class ClientReview extends BaseEntity {
+  @Column({
+    type: 'enum',
+    enum: ClientReviewSection,
+    enumName: 'client_review_section',
+  })
+  section: ClientReviewSection;
+
   @Column({
     type: 'enum',
     enum: ClientReviewType,
@@ -32,8 +50,18 @@ export class ClientReview extends BaseEntity {
   })
   reviewType: ClientReviewType;
 
+  // The client's name; for a previous work, its title.
   @Column({ type: 'varchar', length: 120 })
   clientName: string;
+
+  // A previous work's category (the blog's categories); NULL on a review.
+  @Column({
+    type: 'enum',
+    enum: BlogCategory,
+    enumName: 'blog_category',
+    nullable: true,
+  })
+  category: BlogCategory | null;
 
   @Column({ type: 'text' })
   content: string;

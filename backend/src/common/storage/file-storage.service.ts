@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../config/env.validation.js';
+import type { ByteRange } from './byte-range.js';
 
 export interface StoredFile {
   stream: Readable;
@@ -99,11 +100,12 @@ export class FileStorage {
     }
   }
 
-  async get(key: string): Promise<StoredFile> {
+  // `size` is the whole file's; with a range the stream holds only that part.
+  async get(key: string, range?: ByteRange): Promise<StoredFile> {
     const path = this.pathFor(key);
     try {
       const { size } = await stat(path);
-      return { stream: createReadStream(path), size };
+      return { stream: createReadStream(path, range), size };
     } catch {
       throw new NotFoundException('File not found');
     }

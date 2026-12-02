@@ -64,7 +64,7 @@ export const reviewsEn = {
     keywordsHint: (n: string, max: string) => `${n} of ${max}. They help you search and group reviews.`,
     removeKeyword: (keyword: string) => `Remove ${keyword}`,
     publishLabel: 'Published',
-    publishHint: 'Mark the reviews meant for the website (they are not shown anywhere yet). Make sure the client agreed.',
+    publishHint: 'Published reviews are on the website under "Client reviews": the text, the pictures and the video. PDFs stay private. Make sure the client agreed.',
     attachmentsLabel: 'Attachments',
     attachmentsHint: (max: string) => `Pictures (JPG, PNG, WEBP) or PDF documents, 5 MB each, up to ${max} files.`,
     attachmentsVideoLabel: 'Pictures and documents',

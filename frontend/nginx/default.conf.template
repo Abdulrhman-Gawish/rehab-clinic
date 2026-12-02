@@ -26,7 +26,7 @@ server {
     index index.html;
 
     # The API caps uploads at 5 MB and answers larger ones with its own 413 (shown in the UI); leave it room to.
-    # Client reviews also take a video (location below).
+    # Client reviews and previous works also take a video (locations below).
     client_max_body_size 10m;
 
     gzip on;
@@ -60,9 +60,14 @@ server {
         proxy_pass $backend;
     }
 
-    # A client review carries one video of up to 200 MB plus pictures of 5 MB (the API checks each file and answers
-    # 413 itself). nginx receives the whole body before passing it on, so a slow upload never holds the API.
+    # A client review or a previous work carries one video of up to 200 MB plus pictures of 5 MB (the API checks each
+    # file and answers 413 itself). nginx receives the whole body before passing it on, so a slow upload never holds
+    # the API.
     location /api/v1/client-reviews {
+        client_max_body_size 260m;
+        proxy_pass $backend;
+    }
+    location /api/v1/previous-works {
         client_max_body_size 260m;
         proxy_pass $backend;
     }

@@ -1,0 +1,55 @@
+// Previous works ("Our work"): the OWNER's pages. The same pages as client reviews (pages/ClientReviews.tsx), so the
+// text starts from the reviews' and changes what differs; a work also has a category.
+import { reviewsEn } from './reviews.en';
+
+const r = reviewsEn.reviews;
+
+export const worksEn = {
+  works: {
+    ...r,
+    title: 'Previous works',
+    subtitle: 'Cases the clinic shows on the website under "Our work": videos, pictures and a description.',
+    add: 'Add work',
+    count: (n: string) => `${n} works`,
+    searchPh: 'Search by title, description or keyword',
+    typeFilter: 'Type',
+    empty: 'No previous works yet.',
+    emptyHint: 'Add the first work.',
+    col: { ...r.col, client: 'Work', review: 'Description' },
+    publishedDone: 'The work is published.',
+    unpublishedDone: 'The work is no longer published.',
+    viewTitle: (name: string) => name,
+    newTitle: 'Add a previous work',
+    newSubtitle: 'Choose the type, then add the title, the category and a description.',
+    editTitle: 'Edit the previous work',
+    typeLabel: 'Type',
+    clientLabel: 'Title',
+    clientPh: 'What the work shows, e.g. rehabilitation after an ACL injury',
+    contentLabel: 'Description',
+    contentPh: 'What was done and how the patient improved…',
+    contentVideoHint: 'Optional for a video: a short description.',
+    contentVideoPh: 'A short description of the video…',
+    keywordsHint: (n: string, max: string) => `${n} of ${max}. They help you search and group works.`,
+    publishHint: 'Published works are on the website under "Our work": the text, the pictures and the video. PDFs stay private.',
+    create: 'Add work',
+    added: 'The work is added.',
+    saved: 'The work is saved.',
+    deleted: 'The work is deleted.',
+    deleteTitle: 'Delete this work?',
+    confirmDelete: (name: string) => `"${name}" and its attachments disappear for good.`,
+    leaveText: 'Your changes to this work are lost.',
+    categoryLabel: 'Category',
+    categoryPh: 'Choose the category',
+    allCategories: 'All categories',
+    errors: {
+      ...r.errors,
+      clientName: 'Enter the title (2 to 120 characters).',
+      content: 'Write the description.',
+      category: 'Choose the category.',
+      tooMany: (max: string) => `A work has at most ${max} attachments.`,
+      video: 'Add the video.',
+      videoNeedsType: 'To add a video, choose the "Video" type.',
+      oneVideo: 'A work has one video: replace the current one instead.',
+    },
+  },
+};

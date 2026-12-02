@@ -7,6 +7,7 @@ import { ownerEn } from './areas/owner.en';
 import { referralEn } from './areas/referral.en';
 import { siteEn } from './areas/site.en';
 import { reviewsEn } from './areas/reviews.en';
+import { worksEn } from './areas/works.en';
 import { medicalReportEn } from './areas/medicalReport.en';
 
 export const en = {
@@ -72,6 +73,7 @@ export const en = {
     blog: 'Blog',
     publicBlog: 'Our blogs',
     clientReviews: 'Client reviews',
+    previousWorks: 'Previous works',
     home: 'Home',
   },
 
@@ -328,6 +330,7 @@ export const en = {
   ...referralEn,
   ...siteEn,
   ...reviewsEn,
+  ...worksEn,
   ...medicalReportEn,
 
   enums: {
@@ -399,7 +402,7 @@ export const en = {
       PATIENT_ATTACHMENT: 'Patient attachment', PACKAGE: 'Package', PATIENT_PACKAGE: 'Patient package',
       ACQUISITION_SOURCE: 'Acquisition source', REFERRING_DOCTOR: 'Referring doctor', PATIENT_REFERRAL: 'Patient referral',
       REFERRAL_COMMISSION: 'Referral commission', REFERRAL_PAYOUT: 'Commission payout', BLOG_POST: 'Blog post',
-      CLIENT_REVIEW: 'Client review', MEDICAL_REPORT: 'Medical report',
+      CLIENT_REVIEW: 'Client review', PREVIOUS_WORK: 'Previous work', MEDICAL_REPORT: 'Medical report',
       DOCTOR_SALARY_TERMS: 'Doctor salary terms', DOCTOR_SALARY_PAYMENT: 'Doctor salary payment',
       EMPLOYEE: 'Employee', EMPLOYEE_SALARY_TERMS: 'Employee salary', EMPLOYEE_SALARY_PAYMENT: 'Employee salary payment',
     },
@@ -458,6 +461,8 @@ export const en = {
       BLOG_POST_CREATED: 'Blog post published', BLOG_POST_UPDATED: 'Blog post edited', BLOG_POST_DELETED: 'Blog post deleted',
       CLIENT_REVIEW_CREATED: 'Client review added', CLIENT_REVIEW_UPDATED: 'Client review edited',
       CLIENT_REVIEW_DELETED: 'Client review deleted',
+      PREVIOUS_WORK_CREATED: 'Previous work added', PREVIOUS_WORK_UPDATED: 'Previous work edited',
+      PREVIOUS_WORK_DELETED: 'Previous work deleted',
     },
     TimelineEventType: {
       PATIENT_CREATED: 'Patient registered', PATIENT_UPDATED: 'Patient details changed',
