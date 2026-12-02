@@ -31,6 +31,7 @@ export const siteAr: typeof siteEn = {
     ourBlog: 'اقرأ مدوناتنا',
     founderAlt: 'د. محمد يحيي جمال الدين، استشاري العلاج الطبيعي',
     statsLabel: 'المركز بالأرقام',
+    heroSlide: 'عرض الصورة',
     stats: {
       beds: 'سرير متاح', sessions: 'جلسة علاج', clients: 'عميل', doctors: 'طبيب', years: 'سنة خبرة',
     },

@@ -31,6 +31,7 @@ export const siteEn = {
     ourBlog: 'Read our blog',
     founderAlt: 'Dr. Mohamed Yehia Gamal El-Din, consultant physiotherapist',
     statsLabel: 'The clinic in numbers',
+    heroSlide: 'Show photo',
     stats: {
       beds: 'Beds available', sessions: 'Treatment sessions', clients: 'Clients treated', doctors: 'Doctors', years: 'Years of experience',
     },

@@ -1,5 +1,6 @@
 // The public home page (FRONTEND_IMPLEMENTATION_GUIDE.md section 9.2): hero with the founder, the statistics strip
 // overlapping it, services, specialisations, the founder feature, the latest blog posts and a closing call to action.
+import { useEffect, useState } from 'react';
 import { get, qs } from '../api';
 import { fmtNumber } from '../format';
 import { useI18n } from '../i18n';
@@ -32,6 +33,14 @@ const SERVICES: { key: ServiceKey; icon: IconName }[] = [
   { key: 'nutrition', icon: 'apple' },
 ];
 
+// Hero carousel, as on the old rehabeg.clinic home page: each slide pairs a clinic background with a founder photo.
+const HERO_SLIDES = [
+  { bg: '/assets/images/hero/hero-clinic-1.jpg', portrait: '/assets/images/team/founder-brown-jacket.jpg', width: 960, height: 1280 },
+  { bg: '/assets/images/hero/hero-clinic-2.jpg', portrait: '/assets/images/team/founder-grey-blazer.jpg', width: 800, height: 1335 },
+  { bg: '/assets/images/hero/hero-clinic-3.jpg', portrait: '/assets/images/team/founder-white-shirt.jpg', width: 595, height: 992 },
+];
+const HERO_INTERVAL_MS = 3000;
+
 type SpecKey = keyof Messages['home']['specialisations'];
 const SPECIALISATIONS: { key: SpecKey; image: string; width: number; height: number }[] = [
   { key: 'ortho', image: '/assets/images/specializations/orthopedics-spine.jpg', width: 1024, height: 683 },
@@ -47,12 +56,22 @@ export function Home() {
     () => get<{ items: PublicPost[] }>(`/public/blog-posts${qs({ page: 1, limit: 3 })}`, { noAuth: true }).then((r) => r.items),
     [],
   );
+  const [slide, setSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => setSlide((s) => (s + 1) % HERO_SLIDES.length), HERO_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [paused, slide]);
 
   return (
     <>
       {/* Hero */}
-      <section className="hero" aria-labelledby="hero-title">
-        <img className="hero__bg" src="/assets/images/hero/hero-clinic-1.jpg" alt="" width={1920} height={1280} fetchPriority="high" />
+      <section className="hero" aria-labelledby="hero-title" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+        {HERO_SLIDES.map((s, i) => (
+          <img key={s.bg} className={`hero__bg${i === slide ? ' is-active' : ''}`} src={s.bg} alt="" width={1920} height={1280}
+            fetchPriority={i === 0 ? 'high' : undefined} loading={i === 0 ? undefined : 'lazy'} />
+        ))}
         <div className="container-wide hero__inner">
           <div className="hero__text">
             <span className="hero__kicker"><Icon name="map-pin" />{th.heroKicker}</span>
@@ -66,8 +85,18 @@ export function Home() {
             </div>
           </div>
           <figure className="hero__portrait">
-            <img src="/assets/images/team/founder-white-coat.jpg" alt={th.founderAlt} width={798} height={1492} />
+            {HERO_SLIDES.map((s, i) => (
+              <img key={s.portrait} className={i === slide ? 'is-active' : undefined} src={s.portrait}
+                alt={i === slide ? th.founderAlt : ''} aria-hidden={i === slide ? undefined : true}
+                width={s.width} height={s.height} loading={i === 0 ? undefined : 'lazy'} />
+            ))}
           </figure>
+        </div>
+        <div className="hero__dots">
+          {HERO_SLIDES.map((s, i) => (
+            <button key={s.bg} type="button" className={`hero__dot${i === slide ? ' is-active' : ''}`}
+              aria-label={`${th.heroSlide} ${i + 1}`} aria-current={i === slide ? 'true' : undefined} onClick={() => setSlide(i)} />
+          ))}
         </div>
       </section>
 
@@ -125,7 +154,7 @@ export function Home() {
         <div className="container founder">
           <div className="founder__photo">
             <div className="founder__frame">
-              <img src="/assets/images/team/founder-white-coat.jpg" alt={th.founderAlt} width={798} height={1492} loading="lazy" />
+              <img src="/assets/images/team/founder-brown-jacket.jpg" alt={th.founderAlt} width={960} height={1280} loading="lazy" />
             </div>
           </div>
           <div className="founder__body">
