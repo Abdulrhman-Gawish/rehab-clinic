@@ -66,7 +66,7 @@ export const reviewsAr: typeof reviewsEn = {
     keywordsHint: (n: string, max: string) => `${n} من ${max}. تساعدك في البحث عن الآراء وتصنيفها.`,
     removeKeyword: (keyword: string) => `حذف ${keyword}`,
     publishLabel: 'منشور',
-    publishHint: 'حدد الآراء المخصصة للموقع (لا تظهر في أي مكان حاليًا). تأكد من موافقة العميل.',
+    publishHint: 'الآراء المنشورة تظهر على الموقع في "آراء عملائنا": النص والصور والفيديو. ملفات PDF تبقى خاصة. تأكد من موافقة العميل.',
     attachmentsLabel: 'المرفقات',
     attachmentsHint: (max: string) => `صور (JPG أو PNG أو WEBP) أو مستندات PDF، بحد أقصى 5 ميجابايت للملف و${max} ملفات.`,
     attachmentsVideoLabel: 'الصور والمستندات',

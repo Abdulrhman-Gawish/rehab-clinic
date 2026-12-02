@@ -58,6 +58,7 @@ const NAV: { group: Group; items: NavItem[] }[] = [
     items: [
       { to: '/owner/blog', label: (t) => t.nav.blog, icon: 'file-text', roles: ['OWNER'] },
       { to: '/owner/reviews', label: (t) => t.nav.clientReviews, icon: 'message', roles: ['OWNER'] },
+      { to: '/owner/works', label: (t) => t.nav.previousWorks, icon: 'award', roles: ['OWNER'] },
     ],
   },
 ];

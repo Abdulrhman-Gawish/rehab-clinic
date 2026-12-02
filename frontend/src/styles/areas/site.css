@@ -46,7 +46,7 @@ a.site-utility__item:hover { color: var(--color-text-link); }
   .site-nav { display: flex; align-items: center; gap: var(--space-1); margin-inline-start: var(--space-6); }
 }
 .site-nav__link {
-  position: relative; display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--space-4);
+  position: relative; display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--space-4); white-space: nowrap;
   color: var(--color-text); text-decoration: none; font-weight: var(--font-weight-semibold);
   transition: color var(--duration-fast) var(--ease-standard);
 }
@@ -65,6 +65,13 @@ a.site-utility__item:hover { color: var(--color-text-link); }
   .site-header__menu { display: none; }
 }
 @media (max-width: 479.98px) { .site-header__book { display: none; } }
+.site-header__account { display: contents; }
+/* Six menu links: on smaller laptops the header tightens, and the staff's "Dashboard" button moves to the footer. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .site-nav { margin-inline-start: var(--space-3); }
+  .site-nav__link { padding-inline: var(--space-2); }
+  .site-header__account { display: none; }
+}
 
 /* ---------- Mobile drawer (slides in from the end edge) ---------- */
 .site-drawer-backdrop { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--color-overlay); backdrop-filter: blur(2px); }
@@ -334,6 +341,89 @@ a.site-utility__item:hover { color: var(--color-text-link); }
 .blog-content .ql-indent-6 { padding-inline-start: 18em; }
 .blog-content .ql-indent-7 { padding-inline-start: 21em; }
 .blog-content .ql-indent-8 { padding-inline-start: 24em; }
+
+/* =========================================================
+   Client reviews and previous works (public list and entry)
+   ========================================================= */
+.showcase-card__media { position: relative; }
+.showcase-card__placeholder { display: grid; place-items: center; width: 100%; height: 100%; background: var(--color-surface-brand); color: var(--color-brand); }
+.showcase-card__placeholder .icon { --icon-size: 48px; }
+.showcase-card__play {
+  position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+  background: rgba(17, 61, 32, 0.72); color: var(--color-white); box-shadow: var(--shadow-md); pointer-events: none;
+  transition: transform var(--duration-base) var(--ease-standard), background-color var(--duration-base) var(--ease-standard);
+}
+.showcase-card__play .icon { --icon-size: 28px; translate: 2px 0; }
+.media-card:hover .showcase-card__play { transform: scale(1.08); background: var(--color-primary); }
+
+.showcase-video { display: block; width: 100%; max-height: 80vh; aspect-ratio: 16 / 9; border-radius: var(--radius-lg); background: #000; margin-block-end: var(--space-8); }
+.showcase-video__error { padding: var(--space-6); border-radius: var(--radius-lg); background: var(--color-bg-subtle); color: var(--color-text-secondary); margin-block-end: var(--space-8); }
+.showcase-gallery { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-block-end: var(--space-8); }
+.showcase-gallery__img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-md); background: var(--color-neutral-100); }
+.showcase-text { max-width: 72ch; font-size: 1.0625rem; line-height: 1.9; white-space: pre-line; overflow-wrap: anywhere; }
+.showcase-more { margin-block-start: var(--space-16); display: grid; gap: var(--space-8); }
+
+/* =========================================================
+   About us
+   ========================================================= */
+.about-intro { display: grid; gap: var(--space-10); align-items: center; }
+@media (min-width: 1024px) { .about-intro { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-16); } }
+.about-intro__photo { margin: 0; overflow: hidden; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); background: var(--color-neutral-100); }
+.about-intro__photo img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.about-intro__body .section-heading { margin-block-end: var(--space-6); }
+.about-intro__list { font-weight: var(--font-weight-semibold); }
+@media (min-width: 640px) { .about-intro__list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); } }
+
+.about-expertise { display: grid; gap: var(--space-10); align-items: stretch; }
+@media (min-width: 1024px) { .about-expertise { grid-template-columns: minmax(0, 1fr) 320px; } }
+.about-expertise__grid { display: grid; gap: var(--space-6); grid-template-columns: 1fr; }
+@media (min-width: 640px) { .about-expertise__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.about-expertise__card { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-6); }
+.about-expertise__card .icon-circle { transition: background-color var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard); }
+.about-expertise__card:hover .icon-circle { background: var(--color-primary); color: var(--color-white); }
+.about-expertise__card h3 { font-size: var(--text-h4); line-height: var(--leading-h4); font-weight: var(--font-weight-bold); }
+.about-expertise__card p { font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-text-secondary); }
+.about-expertise__photo { display: none; }
+@media (min-width: 1024px) {
+  .about-expertise__photo { display: block; width: 100%; height: 100%; min-height: 420px; object-fit: cover; border-start-end-radius: var(--radius-xl); border-end-start-radius: var(--radius-xl); }
+}
+
+/* =========================================================
+   Contact us
+   ========================================================= */
+/* Three contact methods in one card overlapping the banner (brand pattern, like the statistics strip). */
+.contact-methods { position: relative; z-index: var(--z-raised); margin-block-start: calc(-1 * var(--space-12)); }
+.contact-methods__card {
+  position: relative; isolation: isolate; display: grid; gap: var(--space-8); grid-template-columns: 1fr;
+  padding: var(--space-8) var(--space-6); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-lg);
+}
+.contact-methods__card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0.7; border-radius: inherit;
+  background: url("/assets/backgrounds/world-map-dots.png") center / contain no-repeat;
+}
+@media (min-width: 768px) { .contact-methods__card { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-10) var(--space-8); } }
+.contact-method { display: grid; justify-items: center; align-content: start; gap: var(--space-3); text-align: center; }
+.contact-method__title { font-size: var(--text-h4); line-height: var(--leading-h4); font-weight: var(--font-weight-bold); }
+.contact-method__body { display: grid; gap: var(--space-2); justify-items: center; color: var(--color-text-secondary); }
+.contact-method__body a { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--font-weight-semibold); color: var(--color-text-link); text-decoration: none; }
+.contact-method__body a:hover { text-decoration: underline; }
+.contact-method__body a .icon { --icon-size: var(--icon-xs); }
+.contact-method__phones { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+
+/* The "book now" band follows with its own space. */
+.contact-section { padding-block-end: 0; }
+.contact-more { display: grid; gap: var(--space-6); grid-template-columns: 1fr; }
+@media (min-width: 768px) { .contact-more { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.contact-reach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-6); }
+.contact-reach > div:not(.site-social) { flex: 1 1 12rem; }
+.contact-reach h2 { font-size: var(--text-h4); line-height: var(--leading-h4); font-weight: var(--font-weight-bold); }
+.contact-reach p { font-size: var(--text-body-sm); color: var(--color-text-secondary); }
+.contact-reach__social a { width: 44px; height: 44px; background: var(--color-surface-muted); }
+.contact-reach__social .icon { --icon-size: 20px; }
+
+.contact-map { margin-block-start: var(--section-space); }
+.contact-map .section-heading { margin-block-end: var(--space-6); }
+.contact-map__frame { display: block; width: 100%; height: clamp(320px, 50vw, 480px); border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); background: var(--color-neutral-100); }
 
 /* =========================================================
    Blog admin (staff app)

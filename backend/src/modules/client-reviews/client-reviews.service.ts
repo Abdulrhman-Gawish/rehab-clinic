@@ -11,12 +11,14 @@ import {
   type StoredFile,
 } from '../../common/storage/file-storage.service.js';
 import type { DetectedType } from '../../common/storage/file-type.util.js';
+import type { RangeableFile } from '../../common/storage/ranged-file.js';
 import { ClinicTimeService } from '../../common/time/clinic-time.service.js';
 import { escapeLike } from '../../common/utils/sql.util.js';
 import type { AuditValues } from '../audit/entities/audit-log.entity.js';
 import { diffValues, pickValues } from '../audit/audit-diff.util.js';
 import { AuditAction, AuditEntityType } from '../audit/audit.constants.js';
 import { AuditService } from '../audit/audit.service.js';
+import type { BlogCategory } from '../blog/blog.enums.js';
 import { PATIENT_NAME_SEARCH_KEY } from '../patients/entities/patient.entity.js';
 import {
   cleanAttachmentName,
@@ -26,7 +28,10 @@ import {
   REVIEW_ATTACHMENTS_MAX,
   REVIEW_VIDEOS_MAX,
 } from './client-reviews.constants.js';
-import { ClientReviewType } from './client-reviews.enums.js';
+import {
+  ClientReviewSection,
+  ClientReviewType,
+} from './client-reviews.enums.js';
 import {
   contentRequired,
   tooManyAttachments,
@@ -37,12 +42,15 @@ import {
 import {
   toClientReview,
   toClientReviewSummary,
+  toPublicClientReview,
 } from './client-reviews.mapper.js';
 import type {
   ClientReviewResponseDto,
   ClientReviewSummaryDto,
   CreateClientReviewDto,
   ListClientReviewsQueryDto,
+  ListPublicPreviousWorksQueryDto,
+  PublicClientReviewDto,
   UpdateClientReviewDto,
 } from './dto/client-review.dto.js';
 import { ClientReviewAttachment } from './entities/client-review-attachment.entity.js';
@@ -59,6 +67,41 @@ const REVIEW_AUDIT_FIELDS = [
   'isPublished',
 ] as const satisfies readonly (keyof ClientReview)[];
 
+// What differs between the two sections: the audit entries, the 404 message
+// and the category (previous works only).
+const SECTIONS = {
+  [ClientReviewSection.CLIENT_REVIEW]: {
+    notFound: 'Client review not found',
+    entityType: AuditEntityType.CLIENT_REVIEW,
+    created: AuditAction.CLIENT_REVIEW_CREATED,
+    updated: AuditAction.CLIENT_REVIEW_UPDATED,
+    deleted: AuditAction.CLIENT_REVIEW_DELETED,
+    auditFields: REVIEW_AUDIT_FIELDS,
+  },
+  [ClientReviewSection.PREVIOUS_WORK]: {
+    notFound: 'Previous work not found',
+    entityType: AuditEntityType.PREVIOUS_WORK,
+    created: AuditAction.PREVIOUS_WORK_CREATED,
+    updated: AuditAction.PREVIOUS_WORK_UPDATED,
+    deleted: AuditAction.PREVIOUS_WORK_DELETED,
+    auditFields: [...REVIEW_AUDIT_FIELDS, 'category'],
+  },
+} satisfies Record<
+  ClientReviewSection,
+  {
+    notFound: string;
+    entityType: AuditEntityType;
+    created: AuditAction;
+    updated: AuditAction;
+    deleted: AuditAction;
+    auditFields: readonly (keyof ClientReview)[];
+  }
+>;
+
+// A previous work's input also has its category.
+type CreateInput = CreateClientReviewDto & { category?: BlogCategory };
+type UpdateInput = UpdateClientReviewDto & { category?: BlogCategory };
+
 export interface ReviewAttachmentFile extends StoredFile {
   mimeType: string;
   disposition: string;
@@ -72,6 +115,9 @@ interface StoredUpload {
 }
 
 const isVideoMime = (mimeType: string) => mimeType.startsWith('video/');
+// What the website may stream: pictures and the video, never a PDF.
+const isPublicMime = (mimeType: string) =>
+  isVideoMime(mimeType) || mimeType.startsWith('image/');
 
 /**
  * The rules between the type, the text and the files of a review as it will
@@ -95,13 +141,15 @@ function checkReview(
 }
 
 /**
- * Client reviews (testimonials): OWNER only, every endpoint. A review is
+ * Client reviews (testimonials) and previous works: written by the OWNER
+ * only; the website reads the published ones (GET only). Every method works
+ * within one section: an entry of the other section is a 404. An entry is
  * written with its attachments in one request; PATCH changes the fields
  * sent, adds new files and removes attachments by id. DELETE and removed
  * attachments are soft (deleted_at): rows and files stay, the API answers
  * 404 for them. Files arrive already stored (ReviewUploadStorage checked
  * their content and size): JPG, PNG, WEBP or PDF of 5 MB, or one MP4, MOV or
- * WEBM video of 200 MB; at most 10 per review. Whatever fails after that
+ * WEBM video of 200 MB; at most 10 per entry. Whatever fails after that
  * discards the request's files, so a refused request leaves nothing behind.
  */
 @Injectable()
@@ -114,10 +162,12 @@ export class ClientReviewsService {
   ) {}
 
   async create(
-    dto: CreateClientReviewDto,
+    section: ClientReviewSection,
+    dto: CreateInput,
     files: ReviewUploadFile[],
     actor: Actor,
   ): Promise<ClientReviewResponseDto> {
+    const rules = SECTIONS[section];
     const stored = this.received(files);
     const content = dto.content ?? '';
     const id = await this.dataSource
@@ -131,8 +181,13 @@ export class ClientReviewsService {
         const repository = manager.getRepository(ClientReview);
         const review = await repository.save(
           repository.create({
+            section,
             reviewType: dto.reviewType,
             clientName: dto.clientName,
+            category:
+              section === ClientReviewSection.PREVIOUS_WORK
+                ? (dto.category ?? null)
+                : null,
             content,
             keywords: dto.keywords ?? [],
             isPublished: dto.isPublished ?? false,
@@ -143,12 +198,12 @@ export class ClientReviewsService {
         await this.recordAttachments(manager, review.id, stored, actor);
         await this.auditService.logAction(
           actor,
-          AuditAction.CLIENT_REVIEW_CREATED,
-          AuditEntityType.CLIENT_REVIEW,
+          rules.created,
+          rules.entityType,
           review.id,
           {
             newValues: {
-              ...pickValues(review, REVIEW_AUDIT_FIELDS),
+              ...pickValues(review, rules.auditFields),
               ...(stored.length > 0 && {
                 attachmentsAdded: stored.map((file) => file.fileName),
               }),
@@ -162,23 +217,28 @@ export class ClientReviewsService {
         await this.discardAll(stored);
         throw error;
       });
-    return this.findOne(id);
+    return this.findOne(section, id);
   }
 
   // Newest first; the id breaks ties so pages never repeat or skip a row.
   async findAll(
-    query: ListClientReviewsQueryDto,
+    section: ClientReviewSection,
+    query: ListClientReviewsQueryDto & { category?: BlogCategory },
   ): Promise<Paginated<ClientReviewSummaryDto>> {
     const qb = this.dataSource
       .getRepository(ClientReview)
       .createQueryBuilder('review')
       .leftJoin('review.createdBy', 'createdBy')
       .addSelect(['createdBy.id', 'createdBy.name'])
-      .where('review.deletedAt IS NULL')
+      .where('review.section = :section', { section })
+      .andWhere('review.deletedAt IS NULL')
       .orderBy('review.createdAt', 'DESC')
       .addOrderBy('review.id', 'DESC')
       .skip(query.skip)
       .take(query.limit);
+    if (query.category) {
+      qb.andWhere('review.category = :category', { category: query.category });
+    }
     if (query.reviewType) {
       qb.andWhere('review.reviewType = :reviewType', {
         reviewType: query.reviewType,
@@ -213,12 +273,15 @@ export class ClientReviewsService {
     );
   }
 
-  async findOne(id: string): Promise<ClientReviewResponseDto> {
+  async findOne(
+    section: ClientReviewSection,
+    id: string,
+  ): Promise<ClientReviewResponseDto> {
     const review = await this.dataSource.getRepository(ClientReview).findOne({
-      where: { id, deletedAt: IsNull() },
+      where: { id, section, deletedAt: IsNull() },
       relations: { createdBy: true },
     });
-    if (!review) throw new NotFoundException('Client review not found');
+    if (!review) throw new NotFoundException(SECTIONS[section].notFound);
     const attachments = await this.activeAttachments(
       this.dataSource.manager,
       id,
@@ -227,20 +290,22 @@ export class ClientReviewsService {
   }
 
   async update(
+    section: ClientReviewSection,
     id: string,
-    dto: UpdateClientReviewDto,
+    dto: UpdateInput,
     files: ReviewUploadFile[],
     actor: Actor,
   ): Promise<ClientReviewResponseDto> {
+    const rules = SECTIONS[section];
     const stored = this.received(files);
     await this.dataSource
       .transaction(async (manager) => {
         const repository = manager.getRepository(ClientReview);
         const review = await repository.findOne({
-          where: { id, deletedAt: IsNull() },
+          where: { id, section, deletedAt: IsNull() },
           lock: { mode: 'pessimistic_write' },
         });
-        if (!review) throw new NotFoundException('Client review not found');
+        if (!review) throw new NotFoundException(rules.notFound);
 
         const active = await this.activeAttachments(manager, id);
         const removeIds = new Set(dto.removeAttachmentIds ?? []);
@@ -257,6 +322,12 @@ export class ClientReviewsService {
         if (dto.isPublished !== undefined) {
           review.isPublished = dto.isPublished;
         }
+        if (
+          dto.category !== undefined &&
+          section === ClientReviewSection.PREVIOUS_WORK
+        ) {
+          review.category = dto.category;
+        }
 
         const kept = active.filter((a) => !removeIds.has(a.id));
         checkReview(
@@ -267,7 +338,7 @@ export class ClientReviewsService {
             stored.filter((file) => isVideoMime(file.type.mimeType)).length,
         );
 
-        const changes = diffValues(before, review, REVIEW_AUDIT_FIELDS);
+        const changes = diffValues(before, review, rules.auditFields);
         const filesChanged = removed.length > 0 || stored.length > 0;
         if (!changes && !filesChanged) return;
 
@@ -297,8 +368,8 @@ export class ClientReviewsService {
         }
         await this.auditService.logAction(
           actor,
-          AuditAction.CLIENT_REVIEW_UPDATED,
-          AuditEntityType.CLIENT_REVIEW,
+          rules.updated,
+          rules.entityType,
           id,
           { oldValues, newValues },
           manager,
@@ -308,23 +379,28 @@ export class ClientReviewsService {
         await this.discardAll(stored);
         throw error;
       });
-    return this.findOne(id);
+    return this.findOne(section, id);
   }
 
   // For good: out of the list, 404 afterwards. The rows and files stay.
-  async remove(id: string, actor: Actor): Promise<void> {
+  async remove(
+    section: ClientReviewSection,
+    id: string,
+    actor: Actor,
+  ): Promise<void> {
+    const rules = SECTIONS[section];
     await this.dataSource.transaction(async (manager) => {
       const review = await manager.findOne(ClientReview, {
-        where: { id, deletedAt: IsNull() },
+        where: { id, section, deletedAt: IsNull() },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!review) throw new NotFoundException('Client review not found');
+      if (!review) throw new NotFoundException(rules.notFound);
       review.deletedAt = this.time.now();
       await manager.getRepository(ClientReview).save(review);
       await this.auditService.logAction(
         actor,
-        AuditAction.CLIENT_REVIEW_DELETED,
-        AuditEntityType.CLIENT_REVIEW,
+        rules.deleted,
+        rules.entityType,
         id,
         {
           oldValues: { clientName: review.clientName },
@@ -335,21 +411,18 @@ export class ClientReviewsService {
     });
   }
 
-  // An active attachment of an active review; anything else is a 404.
+  // An active attachment of an active entry; anything else is a 404.
   async attachmentFile(
+    section: ClientReviewSection,
     reviewId: string,
     attachmentId: string,
   ): Promise<ReviewAttachmentFile> {
-    const attachment = await this.dataSource
-      .getRepository(ClientReviewAttachment)
-      .createQueryBuilder('attachment')
-      .innerJoin('attachment.review', 'review')
-      .where('attachment.id = :attachmentId', { attachmentId })
-      .andWhere('attachment.reviewId = :reviewId', { reviewId })
-      .andWhere('attachment.deletedAt IS NULL')
-      .andWhere('review.deletedAt IS NULL')
-      .getOne();
-    if (!attachment) throw new NotFoundException('Attachment not found');
+    const attachment = await this.activeAttachment(
+      section,
+      reviewId,
+      attachmentId,
+      false,
+    );
     const extension = attachment.fileKey.slice(
       attachment.fileKey.lastIndexOf('.') + 1,
     );
@@ -361,6 +434,126 @@ export class ClientReviewsService {
         attachment.fileName,
       ),
     };
+  }
+
+  // ---------- website ----------
+
+  // The published entries, newest first, with their pictures and video.
+  async findPublic(
+    section: ClientReviewSection,
+    query: ListPublicPreviousWorksQueryDto,
+  ): Promise<Paginated<PublicClientReviewDto>> {
+    const qb = this.dataSource
+      .getRepository(ClientReview)
+      .createQueryBuilder('review')
+      .where('review.section = :section', { section })
+      .andWhere('review.isPublished')
+      .andWhere('review.deletedAt IS NULL')
+      .orderBy('review.createdAt', 'DESC')
+      .addOrderBy('review.id', 'DESC')
+      .skip(query.skip)
+      .take(query.limit);
+    if (query.category) {
+      qb.andWhere('review.category = :category', { category: query.category });
+    }
+    const [reviews, total] = await qb.getManyAndCount();
+    const media = await this.publicAttachments(reviews.map((r) => r.id));
+    return toPaginated(
+      reviews.map((review) =>
+        toPublicClientReview(review, media.get(review.id) ?? [], (d) =>
+          this.time.toIso(d),
+        ),
+      ),
+      total,
+      query,
+    );
+  }
+
+  async findPublicOne(
+    section: ClientReviewSection,
+    id: string,
+  ): Promise<PublicClientReviewDto> {
+    const review = await this.dataSource.getRepository(ClientReview).findOneBy({
+      id,
+      section,
+      isPublished: true,
+      deletedAt: IsNull(),
+    });
+    if (!review) throw new NotFoundException(SECTIONS[section].notFound);
+    const media = await this.publicAttachments([id]);
+    return toPublicClientReview(review, media.get(id) ?? [], (d) =>
+      this.time.toIso(d),
+    );
+  }
+
+  // A picture or the video of a published entry, read in parts on request.
+  async publicFile(
+    section: ClientReviewSection,
+    reviewId: string,
+    attachmentId: string,
+  ): Promise<RangeableFile> {
+    const attachment = await this.activeAttachment(
+      section,
+      reviewId,
+      attachmentId,
+      true,
+    );
+    const extension = attachment.fileKey.slice(
+      attachment.fileKey.lastIndexOf('.') + 1,
+    );
+    return {
+      size: attachment.sizeBytes,
+      mimeType: attachment.mimeType,
+      fileName: `${attachment.id}.${extension}`,
+      open: async (range) =>
+        (await this.storage.get(attachment.fileKey, range)).stream,
+    };
+  }
+
+  // An active attachment of an active entry of the section; for the website
+  // also only a picture or the video of a published entry. Else a 404.
+  private async activeAttachment(
+    section: ClientReviewSection,
+    reviewId: string,
+    attachmentId: string,
+    website: boolean,
+  ): Promise<ClientReviewAttachment> {
+    const qb = this.dataSource
+      .getRepository(ClientReviewAttachment)
+      .createQueryBuilder('attachment')
+      .innerJoin('attachment.review', 'review')
+      .where('attachment.id = :attachmentId', { attachmentId })
+      .andWhere('attachment.reviewId = :reviewId', { reviewId })
+      .andWhere('attachment.deletedAt IS NULL')
+      .andWhere('review.section = :section', { section })
+      .andWhere('review.deletedAt IS NULL');
+    if (website) qb.andWhere('review.isPublished');
+    const attachment = await qb.getOne();
+    if (!attachment || (website && !isPublicMime(attachment.mimeType))) {
+      throw new NotFoundException('Attachment not found');
+    }
+    return attachment;
+  }
+
+  // Each entry's pictures and video, oldest first.
+  private async publicAttachments(
+    reviewIds: string[],
+  ): Promise<Map<string, ClientReviewAttachment[]>> {
+    const byReview = new Map<string, ClientReviewAttachment[]>();
+    if (reviewIds.length === 0) return byReview;
+    const attachments = await this.dataSource
+      .getRepository(ClientReviewAttachment)
+      .find({
+        where: { reviewId: In(reviewIds), deletedAt: IsNull() },
+        order: { createdAt: 'ASC', id: 'ASC' },
+      });
+    for (const attachment of attachments) {
+      if (!isPublicMime(attachment.mimeType)) continue;
+      const list = byReview.get(attachment.reviewId) ?? [];
+      list.push(attachment);
+      byReview.set(attachment.reviewId, list);
+    }
+    return byReview;
   }
 
   private activeAttachments(

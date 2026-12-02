@@ -1,5 +1,6 @@
-// Client reviews (testimonials): the OWNER's list, view and form. Every API call is OWNER only (403 for any other
-// role); App.tsx also sends other roles away from these routes.
+// Client reviews (testimonials) and previous works ("Our work"): the OWNER's list, view and form, one set of pages for
+// both sections (`section`). Every API call is OWNER only (403 for any other role); App.tsx also sends other roles
+// away from these routes. The published entries are on the website (pages/Showcase.tsx).
 import {
   useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode,
 } from 'react';
@@ -8,11 +9,13 @@ import { act, del, get, isAbort, notify, openFile, patch, post, qs } from '../ap
 import { usePaged, type Page } from '../components';
 import { fmtDate, fmtDateTime, fmtNumber, fmtPercent } from '../format';
 import { label, msg, useI18n } from '../i18n';
+import type { Messages } from '../i18n/en';
 import {
   Alert, Badge, Button, ButtonLink, Card, confirmAction, cx, Dialog, EmptyState, Field, Icon, IconButton, Input, Loading,
   PageHeader, Person, SearchInput, Segmented, Select, StatusBadge, Switch, Table, Textarea, type IconName,
 } from '../ui';
 import { useLoad } from '../util';
+import { CATEGORIES } from './Blog';
 import '../styles/areas/reviews.css';
 
 // The backend's rules (client-reviews.constants.ts, file-type.util.ts); the server checks them again.
@@ -35,14 +38,23 @@ const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'mov', 'webm'];
 const VIDEO_ACCEPT = [...VIDEO_MIME_TYPES, ...VIDEO_EXTENSIONS.map((e) => `.${e}`)].join(',');
 const KEYWORDS_SHOWN = 3;
 
+// The two sections managed here; the API keeps them apart. A work also has a category (the blog's categories). The
+// works' texts start from the reviews' (i18n/areas/works.*.ts), so the pages read either through textsOf.
+export type Section = 'reviews' | 'works';
+const SECTIONS: Record<Section, { api: string; base: string; icon: IconName; category: boolean }> = {
+  reviews: { api: '/client-reviews', base: '/owner/reviews', icon: 'message', category: false },
+  works: { api: '/previous-works', base: '/owner/works', icon: 'award', category: true },
+};
+const textsOf = (t: Messages, section: Section): Messages['reviews'] => (section === 'works' ? t.works : t.reviews);
+
 interface Attachment { id: string; fileName: string; mimeType: string; sizeBytes: number; createdAt: string }
 interface Review {
-  id: string; reviewType: ReviewType; clientName: string; content: string; keywords: string[]; isPublished: boolean;
-  attachmentCount: number; createdBy: { id: string; name: string }; createdAt: string; updatedAt: string;
+  id: string; reviewType: ReviewType; clientName: string; category?: string; content: string; keywords: string[];
+  isPublished: boolean; attachmentCount: number; createdBy: { id: string; name: string }; createdAt: string; updatedAt: string;
 }
 interface ReviewDetail extends Review { attachments: Attachment[] }
 
-const filePath = (reviewId: string, attachmentId: string) => `/client-reviews/${reviewId}/attachments/${attachmentId}`;
+const filePath = (api: string, reviewId: string, attachmentId: string) => `${api}/${reviewId}/attachments/${attachmentId}`;
 const isImage = (mimeType: string) => mimeType.startsWith('image/');
 const isVideo = (mimeType: string) => mimeType.startsWith('video/');
 const collapse = (text: string) => text.trim().replace(/\s+/g, ' ');
@@ -123,8 +135,8 @@ function FileTile({ name, mimeType, sizeBytes, previewUrl, isNew, onOpen, onRemo
 }
 
 /** An attachment already saved on the review (its preview is fetched with the session). */
-function StoredTile({ reviewId, file, onRemove }: { reviewId: string; file: Attachment; onRemove?: () => void }) {
-  const path = filePath(reviewId, file.id);
+function StoredTile({ api, reviewId, file, onRemove }: { api: string; reviewId: string; file: Attachment; onRemove?: () => void }) {
+  const path = filePath(api, reviewId, file.id);
   const preview = useAttachmentUrl(isImage(file.mimeType) ? path : null);
   return (
     <FileTile
@@ -176,7 +188,7 @@ function VideoMeta({ fileName, sizeBytes, isNew, children }: { fileName: string;
  * A saved video. Videos are large, so the file is fetched (with the session, like every attachment) only when the
  * owner presses play, with the progress shown; then it plays in the page.
  */
-function StoredVideo({ reviewId, file, actions }: { reviewId: string; file: Attachment; actions?: ReactNode }) {
+function StoredVideo({ api, reviewId, file, actions }: { api: string; reviewId: string; file: Attachment; actions?: ReactNode }) {
   const { t } = useI18n();
   const tr = t.reviews;
   const [url, setUrl] = useState<string | null>(null);
@@ -194,7 +206,7 @@ function StoredVideo({ reviewId, file, actions }: { reviewId: string; file: Atta
     setFailed(false);
     setProgress(0);
     try {
-      const blob = await get<Blob>(filePath(reviewId, file.id), {
+      const blob = await get<Blob>(filePath(api, reviewId, file.id), {
         blob: true, signal: controller.signal,
         onDownloadProgress: (loaded, total) => setProgress(Math.min(1, loaded / (total || file.sizeBytes))),
       });
@@ -233,14 +245,19 @@ function StoredVideo({ reviewId, file, actions }: { reviewId: string; file: Atta
 
 // ---------- list ----------
 
-/** OWNER: every client review, newest first, paged on the server; search, type and published filters in the URL. */
-export function ClientReviews() {
+/**
+ * OWNER: every client review (or previous work), newest first, paged on the server; search, type, published and (for
+ * works) category filters in the URL.
+ */
+export function ClientReviews({ section = 'reviews' }: { section?: Section }) {
   const { t } = useI18n();
-  const tr = t.reviews;
+  const tr = textsOf(t, section);
+  const conf = SECTIONS[section];
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const type = params.get('type') ?? '';
   const status = params.get('status') ?? '';
+  const category = params.get('category') ?? '';
   const [search, setSearch] = useState(q);
   useEffect(() => setSearch(q), [q]);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -250,25 +267,26 @@ export function ClientReviews() {
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
   };
-  const path = `/client-reviews${qs({
-    search: q, reviewType: type, isPublished: status === 'published' ? true : status === 'draft' ? false : undefined,
+  const path = `${conf.api}${qs({
+    search: q, reviewType: type, category: conf.category ? category : undefined,
+    isPublished: status === 'published' ? true : status === 'draft' ? false : undefined,
   })}`;
   const { res, reload, pager } = usePaged<Page<Review>>(path, 20);
   const rows = res?.items ?? [];
-  const filtered = !!(q || type || status);
+  const filtered = !!(q || type || status || category);
 
   const remove = async (r: Review) => {
     const ok = await confirmAction({
-      title: tr.deleteTitle, message: msg().reviews.confirmDelete(r.clientName), tone: 'danger', confirmLabel: t.common.delete,
+      title: tr.deleteTitle, message: textsOf(msg(), section).confirmDelete(r.clientName), tone: 'danger', confirmLabel: t.common.delete,
     });
     if (!ok) return;
-    if (await act(() => del(`/client-reviews/${r.id}`), tr.deleted)) {
+    if (await act(() => del(`${conf.api}/${r.id}`), tr.deleted)) {
       if (viewing === r.id) setViewing(null);
       reload();
     }
   };
   const togglePublish = (r: Review) =>
-    act(() => patch(`/client-reviews/${r.id}`, { isPublished: !r.isPublished }), r.isPublished ? tr.unpublishedDone : tr.publishedDone)
+    act(() => patch(`${conf.api}/${r.id}`, { isPublished: !r.isPublished }), r.isPublished ? tr.unpublishedDone : tr.publishedDone)
       .then((ok) => { if (ok) reload(); });
 
   const c = tr.col;
@@ -276,7 +294,7 @@ export function ClientReviews() {
     <>
       <PageHeader
         title={tr.title} description={tr.subtitle}
-        actions={<ButtonLink to="/owner/reviews/new" variant="primary" icon="plus">{tr.add}</ButtonLink>}
+        actions={<ButtonLink to={`${conf.base}/new`} variant="primary" icon="plus">{tr.add}</ButtonLink>}
       />
 
       <div className="stack-lg">
@@ -290,6 +308,12 @@ export function ClientReviews() {
               <option value="">{tr.allTypes}</option>
               {TYPES.map((v) => <option key={v} value={v}>{label(t.enums.ClientReviewType, v)}</option>)}
             </Select>
+            {conf.category && (
+              <Select aria-label={t.works.categoryLabel} value={category} onChange={(e) => setParam('category', e.target.value)}>
+                <option value="">{t.works.allCategories}</option>
+                {CATEGORIES.map((v) => <option key={v} value={v}>{label(t.enums.BlogCategory, v)}</option>)}
+              </Select>
+            )}
             <Select aria-label={tr.statusFilter} value={status} onChange={(e) => setParam('status', e.target.value)}>
               <option value="">{tr.allStatuses}</option>
               <option value="published">{tr.published}</option>
@@ -299,7 +323,7 @@ export function ClientReviews() {
           </div>
         </Card>
 
-        <Card flush title={tr.title} icon="message" description={res && tr.count(fmtNumber(res.meta.total))}>
+        <Card flush title={tr.title} icon={conf.icon} description={res && tr.count(fmtNumber(res.meta.total))}>
           {!res ? <Loading /> : (
             <Table
               dense
@@ -310,12 +334,21 @@ export function ClientReviews() {
               isEmpty={rows.length === 0}
               empty={filtered
                 ? <EmptyState compact icon="search" title={t.ui.noResults} text={t.ui.noResultsHint} />
-                : <EmptyState compact icon="message" title={tr.empty} text={tr.emptyHint}
-                    action={<ButtonLink to="/owner/reviews/new" variant="primary" icon="plus">{tr.add}</ButtonLink>} />}
+                : <EmptyState compact icon={conf.icon} title={tr.empty} text={tr.emptyHint}
+                    action={<ButtonLink to={`${conf.base}/new`} variant="primary" icon="plus">{tr.add}</ButtonLink>} />}
             >
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="review-client"><Person name={r.clientName} size={32} meta={tr.addedOn(fmtDate(r.createdAt.slice(0, 10)))} /></td>
+                  <td className="review-client">
+                    {conf.category ? (
+                      // A work's title, not a person: no avatar. Its category under it (a column would not fit).
+                      <div className="review-title">
+                        <span className="cell-strong" dir="auto">{r.clientName}</span>
+                        <Badge tone="neutral">{label(t.enums.BlogCategory, r.category)}</Badge>
+                        <span className="text-muted text-body-sm">{tr.addedOn(fmtDate(r.createdAt.slice(0, 10)))}</span>
+                      </div>
+                    ) : <Person name={r.clientName} size={32} meta={tr.addedOn(fmtDate(r.createdAt.slice(0, 10)))} />}
+                  </td>
                   <td><StatusBadge kind="ClientReviewType" value={r.reviewType} dot={false} /></td>
                   <td>
                     {r.content
@@ -332,7 +365,7 @@ export function ClientReviews() {
                   <td className="actions">
                     <div className="row-actions review-row-actions">
                       <IconButton icon="eye" label={t.ui.view} onClick={() => setViewing(r.id)} />
-                      <Link className="icon-btn" to={`/owner/reviews/${r.id}/edit`} aria-label={t.common.edit} title={t.common.edit}><Icon name="pencil" /></Link>
+                      <Link className="icon-btn" to={`${conf.base}/${r.id}/edit`} aria-label={t.common.edit} title={t.common.edit}><Icon name="pencil" /></Link>
                       <IconButton icon={r.isPublished ? 'eye-off' : 'globe'} label={r.isPublished ? tr.unpublish : tr.publish} onClick={() => togglePublish(r)} />
                       <IconButton icon="trash" variant="danger" label={t.common.delete} onClick={() => remove(r)} />
                     </div>
@@ -345,16 +378,17 @@ export function ClientReviews() {
         </Card>
       </div>
 
-      {viewing && <ReviewDialog id={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <ReviewDialog section={section} id={viewing} onClose={() => setViewing(null)} />}
     </>
   );
 }
 
 /** The whole review: its video, text, keywords and attachments (pictures previewed, every file opens in a new tab). */
-function ReviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function ReviewDialog({ section, id, onClose }: { section: Section; id: string; onClose: () => void }) {
   const { t } = useI18n();
-  const tr = t.reviews;
-  const [r, , loading] = useLoad(() => get<ReviewDetail>(`/client-reviews/${id}`), [id]);
+  const tr = textsOf(t, section);
+  const conf = SECTIONS[section];
+  const [r, , loading] = useLoad(() => get<ReviewDetail>(`${conf.api}/${id}`), [id]);
   const video = r?.attachments.find((a) => isVideo(a.mimeType));
   const files = r?.attachments.filter((a) => a !== video) ?? [];
   return (
@@ -362,16 +396,17 @@ function ReviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
       open onClose={onClose} size="lg" title={r ? tr.viewTitle(r.clientName) : tr.title}
       footer={<>
         <Button variant="ghost" onClick={onClose}>{t.common.close}</Button>
-        {r && <ButtonLink to={`/owner/reviews/${id}/edit`} variant="primary" icon="pencil">{t.common.edit}</ButtonLink>}
+        {r && <ButtonLink to={`${conf.base}/${id}/edit`} variant="primary" icon="pencil">{t.common.edit}</ButtonLink>}
       </>}
     >
       {!r ? (loading ? <Loading /> : <EmptyState compact icon="alert-circle" title={t.errors.http[404]} />) : (
         <div className="stack">
           <div className="cluster">
             <StatusBadge kind="ClientReviewType" value={r.reviewType} dot={false} />
+            {r.category && <Badge tone="neutral">{label(t.enums.BlogCategory, r.category)}</Badge>}
             <PublishedBadge published={r.isPublished} />
           </div>
-          {video && <StoredVideo reviewId={r.id} file={video} />}
+          {video && <StoredVideo api={conf.api} reviewId={r.id} file={video} />}
           {r.content
             ? <p className="review-text" dir="auto">{r.content}</p>
             : <p className="text-muted text-body-sm">{tr.noText}</p>}
@@ -382,7 +417,7 @@ function ReviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <section>
             <h3 className="review-section-title">{video ? tr.attachmentsVideoLabel : tr.attachmentsLabel}</h3>
             {files.length ? (
-              <ul className="file-tiles">{files.map((a) => <StoredTile key={a.id} reviewId={r.id} file={a} />)}</ul>
+              <ul className="file-tiles">{files.map((a) => <StoredTile key={a.id} api={conf.api} reviewId={r.id} file={a} />)}</ul>
             ) : <p className="text-muted text-body-sm">{tr.noFiles}</p>}
           </section>
           <p className="text-muted text-body-sm">{tr.addedBy(fmtDateTime(r.createdAt), r.createdBy.name)}</p>
@@ -396,25 +431,30 @@ function ReviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
 
 interface NewFile { key: string; file: File; previewUrl: string | null }
 interface PickedVideo { file: File; url: string }
-interface Errors { clientName?: string; content?: string; video?: string }
+interface Errors { clientName?: string; category?: string; content?: string; video?: string }
 interface UploadProgress { loaded: number; total: number }
 
 let fileSeq = 0;
 
-/** OWNER: add a review (/owner/reviews/new) or edit one (/owner/reviews/:id/edit). One request saves everything. */
-export function ClientReviewForm() {
+/**
+ * OWNER: add a review (/owner/reviews/new) or edit one (/owner/reviews/:id/edit); the same for previous works under
+ * /owner/works. One request saves everything.
+ */
+export function ClientReviewForm({ section = 'reviews' }: { section?: Section }) {
   const { t } = useI18n();
-  const tr = t.reviews;
+  const tr = textsOf(t, section);
+  const conf = SECTIONS[section];
   const size = useSize();
   const { id } = useParams();
   const editing = id !== undefined;
   const nav = useNavigate();
   const [review, , loadingReview] = useLoad(
-    () => (id ? get<ReviewDetail>(`/client-reviews/${id}`) : Promise.resolve(undefined)), [id],
+    () => (id ? get<ReviewDetail>(`${conf.api}/${id}`) : Promise.resolve(undefined)), [id],
   );
 
   const [reviewType, setReviewType] = useState<ReviewType>('TEXT');
   const [clientName, setClientName] = useState('');
+  const [category, setCategory] = useState('');
   const [content, setContent] = useState('');
   const [keywords, setKeywords] = useState<string[]>([]);
   const [keyword, setKeyword] = useState('');
@@ -430,6 +470,7 @@ export function ClientReviewForm() {
   const [upload, setUpload] = useState<UploadProgress | null>(null);
   const [dirty, setDirty] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const categoryRef = useRef<HTMLSelectElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const uploading = useRef<AbortController | null>(null);
@@ -437,7 +478,7 @@ export function ClientReviewForm() {
   // The review being edited fills the form once it arrives.
   useEffect(() => {
     if (!review) return;
-    setReviewType(review.reviewType); setClientName(review.clientName); setContent(review.content);
+    setReviewType(review.reviewType); setClientName(review.clientName); setCategory(review.category ?? ''); setContent(review.content);
     setKeywords(review.keywords); setIsPublished(review.isPublished); setRemoved([]); setDirty(false);
   }, [review]);
 
@@ -563,6 +604,7 @@ export function ClientReviewForm() {
     const name = collapse(clientName);
     return {
       clientName: name.length < NAME_MIN || name.length > NAME_MAX ? tr.errors.clientName : undefined,
+      category: conf.category && !category ? t.works.errors.category : undefined,
       video: isVideoType && !hasVideo ? tr.errors.video : undefined,
       content: !isVideoType && !content.trim() ? tr.errors.content : undefined,
     };
@@ -573,6 +615,7 @@ export function ClientReviewForm() {
     const found = validate();
     setErrors(found);
     if (found.clientName) { nameRef.current?.focus(); return; }
+    if (found.category) { categoryRef.current?.focus(); return; }
     if (found.video) { videoInputRef.current?.focus(); return; }
     if (found.content) { contentRef.current?.focus(); return; }
     // A keyword still in the box counts too.
@@ -581,6 +624,7 @@ export function ClientReviewForm() {
     const form = new FormData();
     form.append('reviewType', reviewType);
     form.append('clientName', collapse(clientName));
+    if (conf.category) form.append('category', category);
     form.append('content', content.trim());
     // One empty field means "no keywords" (multipart cannot send an empty list).
     if (finalKeywords.length) finalKeywords.forEach((k) => form.append('keywords', k)); else form.append('keywords', '');
@@ -601,23 +645,23 @@ export function ClientReviewForm() {
       ...(withFiles && { onUploadProgress: (loaded: number, total: number) => setUpload({ loaded, total }) }),
     };
     setSaving(true);
-    const ok = await act(() => (editing ? patch(`/client-reviews/${id}`, form, opts) : post('/client-reviews', form, opts)), editing ? tr.saved : tr.added);
+    const ok = await act(() => (editing ? patch(`${conf.api}/${id}`, form, opts) : post(conf.api, form, opts)), editing ? tr.saved : tr.added);
     if (uploading.current === controller) uploading.current = null;
     setSaving(false);
     setUpload(null);
-    if (ok) nav('/owner/reviews');
+    if (ok) nav(conf.base);
     else if (controller.signal.aborted) notify(tr.uploadCancelled, 'info');
   };
 
   const cancel = async () => {
     if (dirty && !(await confirmAction({ title: tr.leaveTitle, message: tr.leaveText, confirmLabel: tr.leave, tone: 'danger' }))) return;
-    nav('/owner/reviews');
+    nav(conf.base);
   };
 
   const header = (
     <PageHeader
       title={editing ? tr.editTitle : tr.newTitle} description={editing ? tr.editSubtitle : tr.newSubtitle}
-      back={{ to: '/owner/reviews', label: tr.title }}
+      back={{ to: conf.base, label: tr.title }}
     />
   );
   if (editing && !review) {
@@ -627,7 +671,7 @@ export function ClientReviewForm() {
         {loadingReview ? <Loading /> : (
           <EmptyState
             icon="alert-circle" title={t.errors.http[404]}
-            action={<ButtonLink to="/owner/reviews" variant="secondary" icon="arrow-left">{tr.title}</ButtonLink>}
+            action={<ButtonLink to={conf.base} variant="secondary" icon="arrow-left">{tr.title}</ButtonLink>}
           />
         )}
       </div>
@@ -658,6 +702,18 @@ export function ClientReviewForm() {
           />
         </Field>
 
+        {conf.category && (
+          <Field label={t.works.categoryLabel} error={errors.category}>
+            <Select
+              ref={categoryRef} value={category} aria-invalid={!!errors.category || undefined}
+              onChange={(e) => { changed(setCategory)(e.target.value); if (errors.category) setErrors({ ...errors, category: undefined }); }}
+            >
+              <option value="">{t.works.categoryPh}</option>
+              {CATEGORIES.map((v) => <option key={v} value={v}>{label(t.enums.BlogCategory, v)}</option>)}
+            </Select>
+          </Field>
+        )}
+
         {isVideoType && (
           <Field group label={tr.videoLabel} hint={tr.videoHint} error={errors.video}>
             {/* One input for the first pick and for "Replace": the drop area below is its label. */}
@@ -677,7 +733,7 @@ export function ClientReviewForm() {
               </div>
             ) : storedVideo && review ? (
               <StoredVideo
-                reviewId={review.id} file={storedVideo}
+                api={conf.api} reviewId={review.id} file={storedVideo}
                 actions={<>
                   {replaceVideoButton}
                   <Button variant="ghost" size="sm" icon="x" disabled={saving}
@@ -760,7 +816,7 @@ export function ClientReviewForm() {
           {docCount > 0 && (
             <ul className="file-tiles">
               {review && storedDocs.map((a) => (
-                <StoredTile key={a.id} reviewId={review.id} file={a} onRemove={() => { setRemoved([...removed, a.id]); setFileErrors([]); setDirty(true); }} />
+                <StoredTile key={a.id} api={conf.api} reviewId={review.id} file={a} onRemove={() => { setRemoved([...removed, a.id]); setFileErrors([]); setDirty(true); }} />
               ))}
               {newFiles.map((f) => (
                 <FileTile
@@ -801,3 +857,7 @@ export function ClientReviewForm() {
     </div>
   );
 }
+
+/** OWNER: the previous works (the same pages, the works' section). */
+export const PreviousWorks = () => <ClientReviews section="works" />;
+export const PreviousWorkForm = () => <ClientReviewForm section="works" />;

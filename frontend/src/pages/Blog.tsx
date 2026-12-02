@@ -15,8 +15,8 @@ import {
 import { Ltr, useLoad } from '../util';
 import '../styles/areas/site.css';
 
-// The backend's order (blog.enums.ts); labels in t.enums.BlogCategory.
-const CATEGORIES = [
+// The backend's order (blog.enums.ts); labels in t.enums.BlogCategory. Previous works use the same categories.
+export const CATEGORIES = [
   'NEUROLOGICAL', 'ORTHOPEDIC_SPINE', 'SPORTS_INJURIES', 'NUTRITION_BODY_SHAPING', 'CHEST', 'OBSTETRICS_GYNECOLOGY',
   'CARDIAC', 'INTERNAL_GERIATRIC', 'OTHER',
 ];
@@ -44,7 +44,7 @@ export const coverUrl = (p: PostRef) => `${API}/public/blog-posts/${p.id}/cover?
 const fmtDay = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
 
-function PostDate({ iso }: { iso: string }) {
+export function PostDate({ iso }: { iso: string }) {
   return <span className="media-card__date"><Icon name="calendar" /><Ltr>{fmtDay(iso)}</Ltr></span>;
 }
 

@@ -7,6 +7,7 @@ import { ownerAr } from './areas/owner.ar';
 import { referralAr } from './areas/referral.ar';
 import { siteAr } from './areas/site.ar';
 import { reviewsAr } from './areas/reviews.ar';
+import { worksAr } from './areas/works.ar';
 import { medicalReportAr } from './areas/medicalReport.ar';
 import type { Messages } from './en';
 
@@ -73,6 +74,7 @@ export const ar: Messages = {
     blog: 'المدونة',
     publicBlog: 'مدوناتنا',
     clientReviews: 'آراء العملاء',
+    previousWorks: 'سابقة الأعمال',
     home: 'الرئيسية',
   },
 
@@ -114,7 +116,6 @@ export const ar: Messages = {
     mainNav: 'التنقل الرئيسي',
     groups: { desk: 'الاستقبال', clinical: 'العيادة', management: 'الإدارة', insights: 'التقارير والمتابعة', website: 'الموقع' },
     publicSite: 'الموقع العام',
-    staffLogin: 'دخول فريق العمل',
     dashboard: 'لوحة التحكم',
     account: 'الحساب',
   },
@@ -325,6 +326,7 @@ export const ar: Messages = {
   ...referralAr,
   ...siteAr,
   ...reviewsAr,
+  ...worksAr,
   ...medicalReportAr,
 
   enums: {
@@ -395,7 +397,7 @@ export const ar: Messages = {
       PATIENT_ATTACHMENT: 'مرفق مريض', PACKAGE: 'باقة', PATIENT_PACKAGE: 'باقة مريض',
       ACQUISITION_SOURCE: 'مصدر المريض', REFERRING_DOCTOR: 'طبيب مُحيل', PATIENT_REFERRAL: 'إحالة مريض',
       REFERRAL_COMMISSION: 'عمولة إحالة', REFERRAL_PAYOUT: 'دفعة عمولة لطبيب', BLOG_POST: 'مدونة',
-      CLIENT_REVIEW: 'رأي عميل', MEDICAL_REPORT: 'تقرير طبي',
+      CLIENT_REVIEW: 'رأي عميل', PREVIOUS_WORK: 'عمل سابق', MEDICAL_REPORT: 'تقرير طبي',
       DOCTOR_SALARY_TERMS: 'شروط راتب طبيب', DOCTOR_SALARY_PAYMENT: 'دفعة راتب طبيب',
       EMPLOYEE: 'موظف', EMPLOYEE_SALARY_TERMS: 'راتب موظف', EMPLOYEE_SALARY_PAYMENT: 'دفعة راتب موظف',
     },
@@ -454,6 +456,8 @@ export const ar: Messages = {
       BLOG_POST_CREATED: 'نشر مدونة', BLOG_POST_UPDATED: 'تعديل مدونة', BLOG_POST_DELETED: 'حذف مدونة',
       CLIENT_REVIEW_CREATED: 'إضافة رأي عميل', CLIENT_REVIEW_UPDATED: 'تعديل رأي عميل',
       CLIENT_REVIEW_DELETED: 'حذف رأي عميل',
+      PREVIOUS_WORK_CREATED: 'إضافة عمل سابق', PREVIOUS_WORK_UPDATED: 'تعديل عمل سابق',
+      PREVIOUS_WORK_DELETED: 'حذف عمل سابق',
     },
     TimelineEventType: {
       PATIENT_CREATED: 'تسجيل المريض', PATIENT_UPDATED: 'تغيير بيانات المريض',
