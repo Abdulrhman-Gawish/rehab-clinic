@@ -6,6 +6,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { getSession } from '../api';
 import { useI18n } from '../i18n';
 import type { Messages } from '../i18n/en';
+import { trackPageView } from '../metaPixel';
 import { displayPhone, SITE } from '../site';
 import { ButtonLink, Icon, IconButton, type IconName } from '../ui';
 import { Ltr } from '../util';
@@ -70,6 +71,10 @@ export function PublicLayout() {
 
   // The drawer closes on navigation.
   useEffect(() => setOpen(false), [loc.pathname]);
+  // Meta Pixel: a PageView per public page, not for staff (src/metaPixel.ts).
+  useEffect(() => {
+    if (!getSession()) trackPageView();
+  }, [loc.pathname]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
