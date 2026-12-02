@@ -25,7 +25,8 @@
     "migration:revert": "nest build && typeorm migration:revert -d dist/database/data-source.js",
     "migration:show": "nest build && typeorm migration:show -d dist/database/data-source.js",
     "seed": "nest build && node dist/database/seeds/run-seeds.js",
-    "storage:orphans": "nest build && node dist/database/storage-orphans.js"
+    "storage:orphans": "nest build && node dist/database/storage-orphans.js",
+    "import:legacy-site": "nest build && node dist/database/import-legacy-site.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
