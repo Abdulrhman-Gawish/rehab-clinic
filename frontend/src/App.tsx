@@ -4,6 +4,7 @@ import { getSession, showError, syncLanguageFromAccount } from './api';
 import { useI18n } from './i18n';
 import { homeFor, StaffLayout } from './layout/StaffLayout';
 import { PublicLayout } from './layout/PublicLayout';
+import { pixelLoaded } from './metaPixel';
 import { ButtonLink, DialogHost, EmptyState, Toasts } from './ui';
 import { Login } from './pages/Login';
 import { Home } from './pages/Home';
@@ -46,6 +47,16 @@ const PreviousWorks = lazyPage(() => import('./pages/ClientReviews'), 'PreviousW
 const PreviousWorkForm = lazyPage(() => import('./pages/ClientReviews'), 'PreviousWorkForm');
 
 export { homeFor };
+
+/**
+ * The login and staff pages never run with the Meta Pixel (src/metaPixel.ts). The public website loads it and a script
+ * cannot be unloaded, so arriving here from the website in the same page load reloads this address without it.
+ */
+function WithoutPixel({ children }: { children: ReactNode }) {
+  const loaded = pixelLoaded();
+  useEffect(() => { if (loaded) window.location.reload(); }, [loaded]);
+  return loaded ? null : children;
+}
 
 /** Staff pages: the sidebar frame, only with a session (the API decides what each role may do). */
 function Staff() {
@@ -98,10 +109,10 @@ export function App() {
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
         </Route>
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<WithoutPixel><Login /></WithoutPixel>} />
 
         {/* Staff app */}
-        <Route element={<Staff />}>
+        <Route element={<WithoutPixel><Staff /></WithoutPixel>}>
           <Route path="/reception" element={<Schedule />} />
           <Route path="/reception/book" element={<Booking />} />
           <Route path="/reception/patients" element={<Patients />} />
@@ -140,7 +151,7 @@ export function App() {
           <Route path="/owner/works/:id/edit" element={<OwnerOnly><PreviousWorkForm /></OwnerOnly>} />
         </Route>
 
-        <Route element={getSession() ? <StaffLayout /> : <PublicLayout />}>
+        <Route element={getSession() ? <WithoutPixel><StaffLayout /></WithoutPixel> : <PublicLayout />}>
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

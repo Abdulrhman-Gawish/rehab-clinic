@@ -8,6 +8,7 @@ import { act, api, get, notify, qs } from '../api';
 import { fmtDate, fmtDateTime, fmtMoney, fmtNumber, fmtTime, fmtWeekday } from '../format';
 import { label, useI18n } from '../i18n';
 import { usePageTitle } from '../layout/PublicLayout';
+import { trackBooking } from '../metaPixel';
 import { addDays, dayOfWeek, todayCairo } from '../time';
 import {
   Alert, Avatar, Badge, Button, ButtonLink, Card, ChoiceCard, DescriptionList, EmptyState, Field, Icon, IconButton,
@@ -124,7 +125,10 @@ export function PublicBooking() {
     e.preventDefault();
     if (sending) return;
     setSending(true);
-    await act(async () => setDone(await api('POST', '/public/appointments', { name, phone, doctorId, serviceId, startAt, packageId: packageId || undefined, utm }, { noAuth: true })));
+    await act(async () => {
+      setDone(await api('POST', '/public/appointments', { name, phone, doctorId, serviceId, startAt, packageId: packageId || undefined, utm }, { noAuth: true }));
+      trackBooking(); // Meta Pixel: the event alone, nothing about the booking
+    });
     setSending(false);
   };
   const again = () => { setDone(null); setStartAt(''); setPackageId(''); setStep(service ? TIME : DOCTOR); };
