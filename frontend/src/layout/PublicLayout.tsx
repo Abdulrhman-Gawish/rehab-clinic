@@ -1,6 +1,6 @@
 // The public website frame (PublicLayout in FRONTEND_IMPLEMENTATION_GUIDE.md section 9.1): skip link, utility bar
 // (>= lg), sticky header with the brand logo and the main menu, a drawer below lg, the green footer and the floating
-// WhatsApp button. Staff with a session see "Dashboard" instead of "Staff login".
+// WhatsApp button. The website has no login link: staff open /login themselves; with a session they see "Dashboard".
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { getSession } from '../api';
@@ -101,9 +101,7 @@ export function PublicLayout() {
     };
   }, [open]);
 
-  const account = user
-    ? <ButtonLink to={homeFor(user.role)} variant="secondary" icon="layout">{t.shell.dashboard}</ButtonLink>
-    : <ButtonLink to="/login" variant="secondary" icon="log-in">{t.shell.staffLogin}</ButtonLink>;
+  const account = user && <ButtonLink to={homeFor(user.role)} variant="secondary" icon="layout">{t.shell.dashboard}</ButtonLink>;
 
   return (
     <div className="site">
@@ -185,7 +183,7 @@ export function PublicLayout() {
             <ul className="site-footer__list">
               {LINKS.map((l) => <li key={l.to}><Link to={l.to}>{l.label(t)}</Link></li>)}
               <li><Link to="/book">{t.site.book}</Link></li>
-              <li>{user ? <Link to={homeFor(user.role)}>{t.shell.dashboard}</Link> : <Link to="/login">{t.shell.staffLogin}</Link>}</li>
+              {user && <li><Link to={homeFor(user.role)}>{t.shell.dashboard}</Link></li>}
             </ul>
           </div>
           <div>

@@ -5,7 +5,7 @@ export const SITE = {
   domain: 'https://rehabeg.clinic',
   email: 'support@rehabeg.clinic',
   /** E.164, shown as "+20 1204515349". */
-  phones: ['+201204515349', '+201507110041', '+201066205166', '+201125902099'],
+  phones: ['+201204515349', '+201066205166', '+201125902099'],
   whatsapp: 'https://www.wa.link/mtmbq6',
   social: {
     facebook: 'https://www.facebook.com/rehabclinic11',

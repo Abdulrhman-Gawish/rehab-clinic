@@ -117,7 +117,6 @@ export const en = {
     mainNav: 'Main navigation',
     groups: { desk: 'Front desk', clinical: 'Clinical', management: 'Management', insights: 'Insights', website: 'Website' },
     publicSite: 'Public website',
-    staffLogin: 'Staff login',
     dashboard: 'Dashboard',
     account: 'Account',
   },

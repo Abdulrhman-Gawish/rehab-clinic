@@ -116,7 +116,6 @@ export const ar: Messages = {
     mainNav: 'التنقل الرئيسي',
     groups: { desk: 'الاستقبال', clinical: 'العيادة', management: 'الإدارة', insights: 'التقارير والمتابعة', website: 'الموقع' },
     publicSite: 'الموقع العام',
-    staffLogin: 'دخول فريق العمل',
     dashboard: 'لوحة التحكم',
     account: 'الحساب',
   },
