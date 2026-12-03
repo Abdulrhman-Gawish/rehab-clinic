@@ -19,6 +19,9 @@ export default defineConfig({
       LOG_LEVEL: 'silent',
       THROTTLE_ENABLED: 'false',
       CORS_ORIGINS: '',
+      // Website media too goes under each file's throw-away
+      // STORAGE_LOCAL_PATH, whatever backend/.env says.
+      WEBSITE_UPLOADS_PATH: '',
     },
   },
 });

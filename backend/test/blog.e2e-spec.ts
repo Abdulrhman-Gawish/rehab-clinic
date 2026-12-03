@@ -264,9 +264,23 @@ describe('Blog (e2e)', () => {
     });
   });
 
-  it('delete: gone from every list, 404 everywhere afterwards (row kept, audited)', async () => {
+  it('delete: gone from every list, 404 everywhere afterwards (row kept, audited, cover files deleted)', async () => {
+    const storage = ctx.app.get(FileStorage, { strict: false });
     const post = await created();
+    await update(post.id, {}, [JPG, 'new.jpg']).expect(200);
     const other = await created();
+    const covers = async (id: string) => {
+      const row = await ctx.dataSource
+        .getRepository(BlogPost)
+        .findOneOrFail({ where: { id }, withDeleted: true });
+      const replaced = (await auditOf(id)).flatMap((e) =>
+        e.oldValues?.coverImageKey ? [String(e.oldValues.coverImageKey)] : [],
+      );
+      return [row.coverImageKey, ...replaced];
+    };
+    const deletedCovers = await covers(post.id);
+    expect(deletedCovers).toHaveLength(2);
+    const keptCovers = await covers(other.id);
 
     await request(server)
       .delete(api(`/blog-posts/${post.id}`))
@@ -304,6 +318,15 @@ describe('Blog (e2e)', () => {
     expect((await auditOf(post.id)).map((e) => e.action)).toContain(
       'BLOG_POST_DELETED',
     );
+
+    // The current cover and the replaced one are gone from disk; another
+    // post's cover stays.
+    for (const key of deletedCovers) {
+      await expect(storage.get(key)).rejects.toThrow('File not found');
+    }
+    const stored = (await storage.list('blogs/')).map((f) => f.key);
+    for (const key of deletedCovers) expect(stored).not.toContain(key);
+    for (const key of keptCovers) expect(stored).toContain(key);
   });
 
   // ---------- rules ----------
@@ -454,7 +477,7 @@ describe('Blog (e2e)', () => {
   it('a failed database write removes the uploaded cover; recorded covers stay', async () => {
     const storage = ctx.app.get(FileStorage, { strict: false });
     const post = await created();
-    const before = await storage.list('blog/');
+    const before = await storage.list('blogs/');
 
     await withFailingInserts(ctx.dataSource, 'blog_posts', () =>
       create().expect(500),
@@ -464,12 +487,12 @@ describe('Blog (e2e)', () => {
       update(post.id, { title: 'x' }, [JPG, 'new.jpg']).expect(500),
     );
 
-    expect(await storage.list('blog/')).toEqual(before);
+    expect(await storage.list('blogs/')).toEqual(before);
     const file = await cover(post.id).expect(200);
     expect(Buffer.compare(file.body as Buffer, PNG)).toBe(0);
   });
 
-  it('the orphan sweep keeps current and replaced covers', async () => {
+  it('replacing a cover deletes the old file; the orphan sweep keeps only covers in use', async () => {
     const storage = ctx.app.get(FileStorage, { strict: false });
     const post = await created();
     await update(post.id, {}, [JPG, 'new.jpg']).expect(200);
@@ -478,11 +501,35 @@ describe('Blog (e2e)', () => {
         id: post.id,
       })
     ).coverImageKey;
-    const replaced = (await auditOf(post.id))[1].oldValues?.coverImageKey;
-    expect(replaced).toMatch(/^blog\/.+\.png$/);
-    // Left by a crash between writing the file and committing its row.
-    const orphan = 'blog/orphan.png';
-    await storage.put(orphan, PNG);
+    const replaced = String(
+      (await auditOf(post.id))[1].oldValues?.coverImageKey,
+    );
+    expect(current).toMatch(/^blogs\/[0-9a-f-]{36}\.jpg$/);
+    expect(replaced).toMatch(/^blogs\/[0-9a-f-]{36}\.png$/);
+    // The old cover is gone from disk; the new one is served.
+    await expect(storage.get(replaced)).rejects.toThrow('File not found');
+    const file = await cover(post.id).expect(200);
+    expect(Buffer.compare(file.body as Buffer, JPG)).toBe(0);
+    // An edit without a new cover removes nothing.
+    await update(post.id, { title: 'Still here' }).expect(200);
+    await cover(post.id).expect(200);
+
+    // A deleted post's cover whose removal failed.
+    const gone = await created();
+    await request(server)
+      .delete(api(`/blog-posts/${gone.id}`))
+      .set(as(owner))
+      .expect(204);
+    const goneCover = (
+      await ctx.dataSource
+        .getRepository(BlogPost)
+        .findOneOrFail({ where: { id: gone.id }, withDeleted: true })
+    ).coverImageKey;
+    // Left by a crash between writing the file and committing its row (also
+    // under the legacy website's prefix), and a replaced cover whose removal
+    // failed.
+    const strays = ['blogs/orphan.png', 'blog/orphan.png', goneCover, replaced];
+    for (const stray of strays) await storage.put(stray, PNG);
 
     // (Earlier tests' covers lost their rows to the database reset.)
     const orphans = (
@@ -493,9 +540,8 @@ describe('Blog (e2e)', () => {
         60,
       )
     ).map((f) => f.key);
-    expect(orphans).toContain(orphan);
+    for (const stray of strays) expect(orphans).toContain(stray);
     expect(orphans).not.toContain(current);
-    expect(orphans).not.toContain(replaced);
-    await storage.delete(orphan);
+    for (const stray of strays) await storage.delete(stray);
   });
 });

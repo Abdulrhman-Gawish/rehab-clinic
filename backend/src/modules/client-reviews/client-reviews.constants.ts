@@ -1,3 +1,6 @@
+import { WEBSITE_UPLOAD_PREFIXES } from '../../common/storage/file-storage.service.js';
+import { ClientReviewSection } from './client-reviews.enums.js';
+
 // Limits of a client review (DTO validation; the keyword count is also a CHECK).
 export const REVIEW_CONTENT_MAX = 5_000;
 export const REVIEW_KEYWORDS_MAX = 20;
@@ -11,7 +14,12 @@ export const REVIEW_VIDEOS_MAX = 1;
 export const REVIEW_VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 // The multipart file field (repeat it once per file).
 export const REVIEW_ATTACHMENTS_FIELD = 'attachments';
-// Stored files live under this FileStorage prefix (see the orphan sweep).
-export const REVIEW_STORAGE_PREFIX = 'client-reviews/';
+// Where each section's uploaded files are stored (FileStorage prefixes, also
+// swept for orphans). The legacy website's files keep their older
+// 'client-reviews/' keys.
+export const REVIEW_STORAGE_PREFIXES: Record<ClientReviewSection, string> = {
+  [ClientReviewSection.CLIENT_REVIEW]: WEBSITE_UPLOAD_PREFIXES.review,
+  [ClientReviewSection.PREVIOUS_WORK]: WEBSITE_UPLOAD_PREFIXES.work,
+};
 // A stored display name, after cleaning.
 export const REVIEW_FILE_NAME_MAX = 200;

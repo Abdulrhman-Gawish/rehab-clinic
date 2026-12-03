@@ -42,6 +42,7 @@ export interface EnvironmentVariables extends DatabaseEnv {
   CLINIC_NAME: string;
   CLINIC_PHONE: string;
   STORAGE_LOCAL_PATH: string;
+  WEBSITE_UPLOADS_PATH: string;
   SEED_DATA_PATH: string;
 }
 
@@ -98,6 +99,9 @@ export const envSchema = Joi.object<EnvironmentVariables>({
   // Root folder of the local-disk FileStorage: every upload. Private: never
   // served statically.
   STORAGE_LOCAL_PATH: Joi.string().default('./storage'),
+  // Root folder of the website media uploaded in the app (blogs/, reviews/,
+  // works/). Empty: STORAGE_LOCAL_PATH. Docker: backend/uploads/.
+  WEBSITE_UPLOADS_PATH: Joi.string().allow('').default(''),
   // The website content that ships with the project (seed-data/README.md):
   // the records the seed adds, and media/, FileStorage's read-only layer.
   SEED_DATA_PATH: Joi.string().default('./seed-data'),

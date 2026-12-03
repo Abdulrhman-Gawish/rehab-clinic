@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
-import { HttpStatus, PayloadTooLargeException } from '@nestjs/common';
+import {
+  HttpStatus,
+  PayloadTooLargeException,
+  type CallHandler,
+  type ExecutionContext,
+  type NestInterceptor,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import type { StorageEngine } from 'multer';
+import type { Observable } from 'rxjs';
 import {
   AppException,
   ErrorCode,
@@ -19,10 +26,11 @@ import {
   type DetectedType,
 } from '../../common/storage/file-type.util.js';
 import {
-  REVIEW_STORAGE_PREFIX,
+  REVIEW_STORAGE_PREFIXES,
   REVIEW_VIDEO_MAX_BYTES,
   REVIEW_VIDEOS_MAX,
 } from './client-reviews.constants.js';
+import type { ClientReviewSection } from './client-reviews.enums.js';
 import { tooManyVideos } from './client-reviews.errors.js';
 
 // What the engine adds to each multer file of a review upload.
@@ -58,6 +66,23 @@ const videoTooLarge = () =>
 // Same answer as the other upload endpoints give above MAX_UPLOAD_BYTES.
 const fileTooLarge = () => new PayloadTooLargeException('File too large');
 
+// The section of each upload request, set by UploadSection.
+const sections = new WeakMap<Request, ClientReviewSection>();
+
+/**
+ * Runs before a route's FilesInterceptor and says which section the route's
+ * files belong to: a review's go to reviews/, a previous work's to works/
+ * (REVIEW_STORAGE_PREFIXES).
+ */
+export class UploadSection implements NestInterceptor {
+  constructor(private readonly section: ClientReviewSection) {}
+
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    sections.set(context.switchToHttp().getRequest<Request>(), this.section);
+    return next.handle();
+  }
+}
+
 /**
  * Multer storage for client review uploads: each file is streamed straight
  * to FileStorage, so a 200 MB video never sits in memory. The first bytes
@@ -65,7 +90,8 @@ const fileTooLarge = () => new PayloadTooLargeException('File too large');
  * PDF of at most MAX_UPLOAD_BYTES, or an MP4, MOV or WEBM video of at most
  * REVIEW_VIDEO_MAX_BYTES (one per request). A refused file stops the upload
  * at once (422, 413 or 400) and leaves nothing behind; multer then removes
- * the files already written for the request through `_removeFile`.
+ * the files already written for the request through `_removeFile`. Each file
+ * goes to its section's folder (UploadSection).
  */
 export class ReviewUploadStorage implements StorageEngine {
   private readonly videos = new WeakMap<Request, number>();
@@ -97,6 +123,10 @@ export class ReviewUploadStorage implements StorageEngine {
     req: Request,
     file: IncomingFile,
   ): Promise<StoredReviewUpload> {
+    const section = sections.get(req);
+    if (!section) {
+      throw new Error('A review upload route needs an UploadSection first');
+    }
     const chunks = file.stream[Symbol.asyncIterator]() as AsyncIterator<Buffer>;
     const head: Buffer[] = [];
     let headLength = 0;
@@ -133,7 +163,7 @@ export class ReviewUploadStorage implements StorageEngine {
       }
     }
 
-    const key = `${REVIEW_STORAGE_PREFIX}${randomUUID()}.${type.extension}`;
+    const key = `${REVIEW_STORAGE_PREFIXES[section]}${randomUUID()}.${type.extension}`;
     await this.storage.putStream(key, everything());
     return { key, type, size };
   }

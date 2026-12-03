@@ -19,7 +19,10 @@ import { join } from 'node:path';
 import { DateTime } from 'luxon';
 import { IsNull, type EntityManager } from 'typeorm';
 import { UserRole } from '../common/enums/user-role.enum.js';
-import { FileStorage } from '../common/storage/file-storage.service.js';
+import {
+  FileStorage,
+  WEBSITE_UPLOAD_PREFIXES,
+} from '../common/storage/file-storage.service.js';
 import {
   checkFileType,
   DOCUMENT_AND_VIDEO_TYPES,
@@ -51,7 +54,7 @@ import {
   REVIEW_CONTENT_MAX,
   REVIEW_KEYWORD_MAX,
   REVIEW_KEYWORDS_MAX,
-  REVIEW_STORAGE_PREFIX,
+  REVIEW_STORAGE_PREFIXES,
   REVIEW_VIDEO_MAX_BYTES,
 } from '../modules/client-reviews/client-reviews.constants.js';
 import {
@@ -362,7 +365,7 @@ async function withFiles<T>(
 }
 
 async function importBlog(row: BlogRow, authorId: string): Promise<void> {
-  const key = `blog/${randomUUID()}.${row.cover.type.extension}`;
+  const key = `${WEBSITE_UPLOAD_PREFIXES.blog}${randomUUID()}.${row.cover.type.extension}`;
   await storage.put(key, await readFile(row.cover.path));
   await withFiles([key], async (manager) => {
     const post = await manager.getRepository(BlogPost).save({
@@ -396,7 +399,7 @@ async function importEntry(row: EntryRow, ownerId: string): Promise<void> {
   const stored: { key: string; file: MediaFile }[] = [];
   try {
     for (const file of row.files) {
-      const key = `${REVIEW_STORAGE_PREFIX}${randomUUID()}.${file.type.extension}`;
+      const key = `${REVIEW_STORAGE_PREFIXES[row.section]}${randomUUID()}.${file.type.extension}`;
       await storage.putStream(key, createReadStream(file.path));
       stored.push({ key, file });
     }
