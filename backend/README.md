@@ -71,7 +71,7 @@ npm install
 cp .env.example .env          # then edit secrets (JWT_ACCESS_SECRET, DB_PASSWORD, SEED_OWNER_*)
 docker compose -f docker-compose.dev.yml up -d   # development PostgreSQL 16 on localhost:${DB_PORT}
 npm run migration:run         # create the schema
-npm run seed                  # create the first OWNER from SEED_OWNER_* (only if there is no OWNER yet)
+npm run seed                  # the first OWNER from SEED_OWNER_* (only if there is no OWNER yet), then the bundled website content
 npm run start:dev             # http://localhost:3000/api/v1
 ```
 
@@ -109,6 +109,7 @@ All variables are validated at startup; the app refuses to start on invalid conf
 | `BILLING_OVERDUE_DAYS` | `7` | Invoices with a balance issued more than N days ago appear in `GET /billing/attention` |
 | `CLINIC_NAME` / `CLINIC_PHONE` | `Rehab Clinic` / *(empty)* | Printed on receipts |
 | `STORAGE_LOCAL_PATH` | `./storage` | Root folder of the local-disk file storage (expense receipts, patient attachments, blog covers, client review pictures and videos). Never served statically: files are streamed by endpoints (blog covers by a public one) |
+| `SEED_DATA_PATH` | `./seed-data` | The bundled website content (`seed-data/README.md`): the records `npm run seed` adds once per database, and `media/`, which `FileStorage` reads (read-only) for website keys missing from `STORAGE_LOCAL_PATH` |
 | `SEED_OWNER_NAME` / `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` | — | First OWNER created by `npm run seed` (and by the Docker backend on start) only while the database has no OWNER; not read after that. The email needs a real top-level domain (`.local` is rejected) |
 | `QUICK_LOGIN`, `API_PROXY_TARGET`, `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` | `true`, `http://localhost:3000`, — | Not read by the API: the frontend dev server (quick-login button, where `/api` goes) and pgAdmin of `docker-compose.dev.yml`. Every variable of every `.env` file: [docs/DOCKER.md](../docs/DOCKER.md), section 6.1 |
 
@@ -125,7 +126,8 @@ All variables are validated at startup; the app refuses to start on invalid conf
 | `npm run migration:generate -- src/database/migrations/<Name>` | Diff the entities against the DB and write a migration |
 | `npm run migration:create -- src/database/migrations/<Name>` | Empty migration for hand-written SQL |
 | `npm run migration:run` / `migration:revert` / `migration:show` | Apply, undo the last, or list migrations |
-| `npm run seed` | Run seeds (currently: the first OWNER, only on a database without any OWNER). Idempotent |
+| `npm run seed` | Run seeds: the first OWNER (only on a database without any OWNER), then the bundled website content this database never had (`seed-data/README.md`). Idempotent |
+| `npm run seed-data:check` | Check the bundled website content: records, and every media file present with its size; `-- --hashes` also checks contents. The Docker build runs it |
 | `npm run storage:orphans` | List stored files no row points to (dry run); add `-- --delete` to remove them. See "File storage" under `expenses` |
 
 The migration scripts build first, because the TypeORM CLI loads the compiled `dist/database/data-source.js`.
@@ -653,7 +655,7 @@ A session's invoice can be replaced by a **new invoice of the same visit**: same
   - `POST /expenses/:id/receipt` takes a multipart upload in the `file` field: JPG, PNG, WEBP or PDF, at most 5 MB (413 above that).
   - The type is decided by the file's **magic bytes**, and the name's extension must match (`UNSUPPORTED_FILE_TYPE`).
   - `GET /expenses/:id/receipt` streams the file to authorized users only.
-  - Files are stored by `FileStorage` (`common/storage/file-storage.service.ts`) under `STORAGE_LOCAL_PATH`, with server-generated keys and path-traversal checks, and **nothing is served statically**. Add `FileStorage` to a module's providers to reuse it.
+  - Files are stored by `FileStorage` (`common/storage/file-storage.service.ts`) under `STORAGE_LOCAL_PATH`, with server-generated keys and path-traversal checks, and **nothing is served statically**. Reads of website keys (`blog/`, `client-reviews/`) fall back to the bundled media under `SEED_DATA_PATH/media`, which is never written to. Add `FileStorage` to a module's providers to reuse it.
 - **File storage and failed transactions** (receipts, patient attachments and blog covers):
   - Every upload gets a fresh random key, and the file is written before the transaction that records it. If that transaction fails (row, audit entry, constraint, connection), the service removes **only that new key** (`FileStorage.discard`) and the client gets the original error. A failed cleanup is logged as a warning and never hides the original error.
   - Replaced expense receipts are **kept** on purpose: the expense points to the newest one, and every earlier one is still referenced by its `EXPENSE_RECEIPT_UPLOADED` audit entry. Nothing ever deletes them. Replaced blog covers follow the same rule (`BLOG_POST_UPDATED` keeps the old `coverImageKey`).

@@ -1,2 +1,6 @@
 # Shell scripts run inside Linux containers: never check them out with CRLF.
 *.sh text eol=lf
+
+# The bundled website media (backend/seed-data/media, ~900 MB, videos up to 197 MB) is stored with Git LFS: GitHub
+# refuses files over 100 MB in plain git. Clone with Git LFS installed, or the Docker build stops (seed-data/README.md).
+backend/seed-data/media/** filter=lfs diff=lfs merge=lfs -text

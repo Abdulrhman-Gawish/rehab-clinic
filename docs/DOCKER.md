@@ -16,9 +16,10 @@ Contents: [Architecture](#1-architecture) · [Folders](#2-folder-structure) · [
                  ┌──────────────── Compose project "rehab-clinic" ─────────────────────────────────────────┐
  browser ──:8080──► frontend (nginx)  ──/api/──►  backend (NestJS)  ──────────►  db (PostgreSQL 16)          │
                  │  UI + SPA fallback             wait for db → migrations       no published port           │
-                 │  /api/ → backend:3000          → first OWNER → API :3000      volume db_data              │
+                 │  /api/ → backend:3000          → seeds → API :3000            volume db_data              │
                  │  network: web                  networks: web + data           network: data (internal)   │
                  │                                volume storage (uploads)                                   │
+                 │                                seed-data/ (in the image)                                  │
                  │                                127.0.0.1:3000 (this machine only)                         │
                  └─────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -26,7 +27,7 @@ Contents: [Architecture](#1-architecture) · [Folders](#2-folder-structure) · [
 | Service | Image | Listens on | Reachable from | Persistent data |
 |---|---|---|---|---|
 | `db` | `database/Dockerfile` (official `postgres:16-alpine` + UTC + health check) | 5432 | the backend only (`data` network, internal) | volume `rehab-clinic_db_data` |
-| `backend` | `backend/Dockerfile` (Node 24 Alpine, compiled NestJS, user `node`) | 3000 | the frontend (`web` network), and `127.0.0.1:${BACKEND_PORT:-3000}` on the host | volume `rehab-clinic_storage` (uploads) |
+| `backend` | `backend/Dockerfile` (Node 24 Alpine, compiled NestJS, user `node`, the bundled website content) | 3000 | the frontend (`web` network), and `127.0.0.1:${BACKEND_PORT:-3000}` on the host | volume `rehab-clinic_storage` (uploads) |
 | `frontend` | `frontend/Dockerfile` (Vite build served by unprivileged nginx 1.30, uid 101) | 8080 | everyone: `${FRONTEND_PORT:-8080}` on the host | none |
 
 - **One origin.** The browser loads the UI and calls the API at `/api/v1` on the *same* address; nginx forwards `/api/`
@@ -54,7 +55,8 @@ database/
 backend/
   Dockerfile                build → prod-deps → runtime (non-root)
   docker-compose.yml        service backend, volume storage, networks data + web
-  docker-entrypoint.sh      wait for db → pending migrations → first OWNER → start the API
+  docker-entrypoint.sh      wait for db → pending migrations → first OWNER → bundled website content → start the API
+  seed-data/                the bundled website content: records + ~900 MB of media (Git LFS), baked into the image
   src/database/wait-for-db.ts   the database wait (compiled into the image)
   docker-compose.dev.yml    development database + pgAdmin for running the API with npm (not part of the stack)
   .env.example, .dockerignore
@@ -69,6 +71,11 @@ frontend/
 
 Requirements: Docker Desktop (Windows/macOS) or Docker Engine with the Compose plugin. Tested with Docker 29.2 and
 Compose v5.1. `include` needs Compose 2.20.3 or later; use a current release.
+
+The repository holds the website's media (`backend/seed-data/media`, ~900 MB) in **Git LFS**. Clone it with Git LFS
+installed (Git for Windows includes it; run `git lfs install` once per machine), or run `git lfs pull` after cloning:
+without the files the backend image build stops with "is a Git LFS pointer, not the file". The backend image is about
+1 GB larger because it carries that content.
 
 ### 3.1 Create the configuration files
 
@@ -260,9 +267,14 @@ No longer read by anything (now constants in `src/modules/auth/auth.constants.ts
 3. **First OWNER**: created only when the database has **no OWNER at all** (a fresh install). An existing database is
    never changed, even if the OWNER later changed their email or `SEED_OWNER_*` changed. Restarts can't add a second
    OWNER.
-4. The API starts and the health check turns `healthy`.
+4. **Bundled website content**: the blog posts, previous works and client reviews that ship with the project
+   (`backend/seed-data`) are added to a database that never had them, each item once in the database's life (the
+   table `bundled_content` remembers them). Items already there are left as they are, so edits and deletions made in
+   the staff app are never undone. A problem here is logged ("Bundled website content NOT seeded") and the API starts
+   anyway. Details: `backend/seed-data/README.md`.
+5. The API starts and the health check turns `healthy`.
 
-There is no demo data, and no step deletes or truncates anything.
+There is no demo data, and no step deletes, truncates or overwrites anything.
 
 ### What keeps and what deletes data
 
@@ -272,7 +284,7 @@ There is no demo data, and no step deletes or truncates anything.
 | `docker compose down`, then `up -d` | kept (containers are recreated, volumes are reused) |
 | `docker compose up -d --build`, rebuilding images, `docker compose build --pull` | kept |
 | Rebooting the machine (containers restart by themselves: `restart: unless-stopped`) | kept |
-| `docker compose down -v`, `docker volume rm …`, `docker volume prune`, `docker system prune --volumes` | **deleted for good** |
+| `docker compose down -v`, `docker volume rm …`, `docker volume prune`, `docker system prune --volumes` | **deleted for good** (the next start adds only the bundled website content again, as it ships in the repository: everything else, edits of that content included, comes back only from a backup) |
 
 ### Inspect the database
 
@@ -301,7 +313,9 @@ Keep copies off this machine. `backups\` holds patient data: protect it like the
 
 Restore only into an **empty** database: a new machine, or a stack whose volumes were never used. The steps below
 never overwrite an existing database: without `--clean`, `pg_restore` stops at the first object that already exists
-(`--exit-on-error`) and drops nothing.
+(`--exit-on-error`) and drops nothing. Start only `db` before the restore: a backend start on an empty database would
+create the tables and add the bundled website content first. After the restore the seed only records what the dump
+already has.
 
 ```powershell
 $dump  = ".\backups\clinic_2026-11-11_1837.dump"      # your files
@@ -326,10 +340,17 @@ docker compose up -d                                    # recreates the backend 
 
 ## 8. Uploaded files
 
-Expense receipts, patient attachments and blog covers are stored by the backend under `/app/storage`, on the named
-volume `rehab-clinic_storage`. They are never served directly: the API streams them after its permission checks. The
-volume survives `down`, rebuilds and recreation exactly like the database. Back it up together with the database
-(section 7): a dump without the files, or the files without the dump, is incomplete.
+Files come from two places, and the API streams both only after its permission checks (nothing is served directly):
+
+| Files | Where | Written |
+|---|---|---|
+| Everything uploaded in the app: expense receipts, patient attachments, blog covers, files of client reviews and previous works | `/app/storage`, on the named volume `rehab-clinic_storage` | by the app, at run time |
+| The bundled website media: covers of the bundled blog posts, pictures and videos of the bundled works and reviews | `/app/seed-data/media`, inside the backend image (from `backend/seed-data` in the repository) | never: read-only |
+
+A website file is looked up in the volume first, then in the image. Patient and expense files are only ever read from
+the volume. The volume survives `down`, rebuilds and recreation exactly like the database. Back it up together with
+the database (section 7): a dump without the files, or the files without the dump, is incomplete. The bundled media
+needs no backup: it is in the repository.
 
 Files left behind by a crash between upload and save can be listed (dry run) with
 `docker compose exec backend node dist/database/storage-orphans.js`.

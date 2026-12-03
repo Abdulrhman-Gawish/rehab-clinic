@@ -1,24 +1,99 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../config/env.validation.js';
 import { FileStorage } from './file-storage.service.js';
 
+async function readAll(storage: FileStorage, key: string): Promise<string> {
+  const { stream } = await storage.get(key);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString();
+}
+
 describe('FileStorage', () => {
+  let tmp: string;
   let root: string;
+  let bundled: string; // SEED_DATA_PATH/media
   let storage: FileStorage;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'file-storage-'));
+    tmp = await mkdtemp(join(tmpdir(), 'file-storage-'));
+    root = join(tmp, 'storage');
+    bundled = join(tmp, 'seed-data', 'media');
+    await mkdir(root);
+    const settings: Record<string, string> = {
+      STORAGE_LOCAL_PATH: root,
+      SEED_DATA_PATH: join(tmp, 'seed-data'),
+    };
     storage = new FileStorage({
-      get: () => root,
+      get: (name: string) => settings[name],
     } as unknown as ConfigService<EnvironmentVariables, true>);
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(tmp, { recursive: true, force: true });
+  });
+
+  const bundle = async (key: string, content: string) => {
+    await mkdir(dirname(join(bundled, key)), { recursive: true });
+    await writeFile(join(bundled, key), content);
+  };
+
+  it('reads website media from the bundled layer when the runtime layer lacks it', async () => {
+    await bundle('blog/cover.jpg', 'bundled cover');
+    await bundle('client-reviews/v.mp4', 'bundled video');
+    expect(await readAll(storage, 'blog/cover.jpg')).toBe('bundled cover');
+    expect(await readAll(storage, 'client-reviews/v.mp4')).toBe(
+      'bundled video',
+    );
+    const { stream, size } = await storage.get('client-reviews/v.mp4', {
+      start: 8,
+      end: 12,
+    });
+    expect(size).toBe(13);
+    stream.destroy();
+  });
+
+  it('prefers the runtime layer, and only lists, writes and deletes there', async () => {
+    await bundle('blog/cover.jpg', 'bundled');
+    await storage.put('blog/cover.jpg', Buffer.from('runtime'));
+    expect(await readAll(storage, 'blog/cover.jpg')).toBe('runtime');
+
+    await storage.delete('blog/cover.jpg');
+    expect(await readAll(storage, 'blog/cover.jpg')).toBe('bundled');
+    await storage.delete('blog/cover.jpg'); // never removes a bundled file
+    expect(await readFile(join(bundled, 'blog/cover.jpg'), 'utf8')).toBe(
+      'bundled',
+    );
+    expect(await storage.list('blog/')).toEqual([]);
+  });
+
+  it('never reads patient or expense files from the bundled layer', async () => {
+    await bundle('patients/p1/a.pdf', 'x');
+    await bundle('expenses/e1/r.pdf', 'x');
+    await expect(storage.get('patients/p1/a.pdf')).rejects.toThrow(
+      'File not found',
+    );
+    await expect(storage.get('expenses/e1/r.pdf')).rejects.toThrow(
+      'File not found',
+    );
+    await expect(storage.get('blog/../../x')).rejects.toThrow(
+      'Unsafe storage key',
+    );
+  });
+
+  it('builds from the environment for scripts, with both layers', async () => {
+    await bundle('blog/cover.jpg', 'bundled');
+    const fromEnv = FileStorage.fromEnv({
+      STORAGE_LOCAL_PATH: root,
+      SEED_DATA_PATH: join(tmp, 'seed-data'),
+    });
+    await fromEnv.put('expenses/e1/r.png', Buffer.from('runtime'));
+    expect(await readAll(storage, 'expenses/e1/r.png')).toBe('runtime');
+    expect(await readAll(fromEnv, 'blog/cover.jpg')).toBe('bundled');
   });
 
   it('puts, lists and deletes a file; delete is idempotent', async () => {

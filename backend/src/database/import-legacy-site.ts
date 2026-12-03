@@ -16,7 +16,6 @@ import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ConfigService } from '@nestjs/config';
 import { DateTime } from 'luxon';
 import { IsNull, type EntityManager } from 'typeorm';
 import { UserRole } from '../common/enums/user-role.enum.js';
@@ -31,7 +30,6 @@ import {
   type DetectedType,
 } from '../common/storage/file-type.util.js';
 import { normalizePersonName } from '../common/utils/person-name.util.js';
-import type { EnvironmentVariables } from '../config/env.validation.js';
 import {
   AuditAction,
   AuditEntityType,
@@ -347,9 +345,7 @@ async function entryRows(
 
 // ---------- writing ----------
 
-const storage = new FileStorage({
-  get: () => process.env.STORAGE_LOCAL_PATH ?? './storage',
-} as unknown as ConfigService<EnvironmentVariables, true>);
+const storage = FileStorage.fromEnv();
 
 // Like the API: the files are written first and removed again when the row
 // cannot be saved, so a failure leaves nothing behind.

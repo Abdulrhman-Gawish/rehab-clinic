@@ -16,6 +16,10 @@ docker compose version
 
 ## 2. Open the project folder
 
+If you get the project with `git clone`: the website's pictures and videos are stored with **Git LFS**. Git for
+Windows includes it; run `git lfs install` once on the computer **before** cloning (or `git lfs pull` in the project
+folder after it). Without them, step 5 stops with "is a Git LFS pointer, not the file".
+
 Open a terminal **in the project folder** (the one that contains `docker-compose.yml`), for example:
 
 ```powershell
@@ -71,7 +75,9 @@ The first time takes a few minutes (it downloads and builds everything). It is d
 - Website and staff login: <http://localhost:8080>
 - Click **Staff login** and use `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` from step 4.
 
-The app starts empty: only the owner exists. As the owner, create in this order:
+The website already shows the clinic's blog posts, previous works and client reviews: they come with the project and
+are added on the first start (the owner can edit or delete them like any other; that is never undone). The staff side
+starts empty: only the owner exists. As the owner, create in this order:
 1. **Services** (name, duration, price). The **examination** service ("كشف") is already there: set its price, duration
    and doctors. It is the only service new patients can book on the website (their first visit).
 2. **Doctors**, each with a **weekly schedule** (no booking times appear without one)
@@ -91,7 +97,8 @@ Run them in the project folder.
 
 If the app was running when the computer shut down, it starts again by itself once Docker Desktop is running.
 
-> **Never run `docker compose down -v`.** The `-v` deletes the database and all uploaded files for good.
+> **Never run `docker compose down -v`.** The `-v` deletes the database and all uploaded files for good (only the
+> website content that comes with the project would be added again, as it was originally).
 
 ## If something goes wrong
 
