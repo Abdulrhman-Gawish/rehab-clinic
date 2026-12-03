@@ -47,6 +47,9 @@ lerna-debug.log*
 
 # Uploaded files (local StorageService)
 /storage
+# Website media uploaded in the Docker app (README.md there): on disk in the project, never in git
+/uploads/*
+!/uploads/README.md
 
 # temp directory
 .temp

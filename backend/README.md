@@ -35,7 +35,7 @@ docker compose up -d --build --wait     # db + backend + frontend; returns when 
 | Service | Own files | What it does |
 |---|---|---|
 | `db` | `database/Dockerfile`, `database/docker-compose.yml` | PostgreSQL 16 on the volume `db_data`. No published port: only the backend reaches it |
-| `backend` | `backend/Dockerfile`, `backend/docker-compose.yml` | This API (compiled, non-root) on `127.0.0.1:3000`. On every start it waits for the database, runs the pending migrations and creates the first OWNER only on a database without one. Uploads on the volume `storage` |
+| `backend` | `backend/Dockerfile`, `backend/docker-compose.yml` | This API (compiled, non-root) on `127.0.0.1:3000`. On every start it waits for the database, runs the pending migrations and creates the first OWNER only on a database without one. Uploads on the volume `storage`; website media (blog covers, files of reviews and previous works) in the project folder `backend/uploads/` |
 | `frontend` | `frontend/Dockerfile`, `frontend/docker-compose.yml` | nginx serving the production UI on <http://localhost:8080> and forwarding `/api/` to the backend (same origin, as the cookies need) |
 
 The backend container reads `backend/.env`, takes `DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD` from `database/.env`, and
@@ -108,7 +108,8 @@ All variables are validated at startup; the app refuses to start on invalid conf
 | `RECEPTIONIST_MAX_DISCOUNT_PERCENT` | `100` | Highest effective discount (% of the subtotal) a RECEPTIONIST may give; OWNER has no limit. `100` means no cap, which is intended for now (the clinic didn't ask for one); the owner can lower it later |
 | `BILLING_OVERDUE_DAYS` | `7` | Invoices with a balance issued more than N days ago appear in `GET /billing/attention` |
 | `CLINIC_NAME` / `CLINIC_PHONE` | `Rehab Clinic` / *(empty)* | Printed on receipts |
-| `STORAGE_LOCAL_PATH` | `./storage` | Root folder of the local-disk file storage (expense receipts, patient attachments, blog covers, client review pictures and videos). Never served statically: files are streamed by endpoints (blog covers by a public one) |
+| `STORAGE_LOCAL_PATH` | `./storage` | Root folder of the local-disk file storage (expense receipts, patient attachments, and website media when `WEBSITE_UPLOADS_PATH` is empty). Never served statically: files are streamed by endpoints (blog covers by a public one) |
+| `WEBSITE_UPLOADS_PATH` | empty | Root folder of the website media uploaded in the app: `blogs/` (blog covers), `reviews/` (client review files), `works/` (previous work files). Empty: `STORAGE_LOCAL_PATH`. Docker: `/app/uploads`, the project folder `backend/uploads/` (`uploads/README.md`) |
 | `SEED_DATA_PATH` | `./seed-data` | The bundled website content (`seed-data/README.md`): the records `npm run seed` adds once per database, and `media/`, which `FileStorage` reads (read-only) for website keys missing from `STORAGE_LOCAL_PATH` |
 | `SEED_OWNER_NAME` / `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` | — | First OWNER created by `npm run seed` (and by the Docker backend on start) only while the database has no OWNER; not read after that. The email needs a real top-level domain (`.local` is rejected) |
 | `QUICK_LOGIN`, `API_PROXY_TARGET`, `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` | `true`, `http://localhost:3000`, — | Not read by the API: the frontend dev server (quick-login button, where `/api` goes) and pgAdmin of `docker-compose.dev.yml`. Every variable of every `.env` file: [docs/DOCKER.md](../docs/DOCKER.md), section 6.1 |
@@ -655,11 +656,11 @@ A session's invoice can be replaced by a **new invoice of the same visit**: same
   - `POST /expenses/:id/receipt` takes a multipart upload in the `file` field: JPG, PNG, WEBP or PDF, at most 5 MB (413 above that).
   - The type is decided by the file's **magic bytes**, and the name's extension must match (`UNSUPPORTED_FILE_TYPE`).
   - `GET /expenses/:id/receipt` streams the file to authorized users only.
-  - Files are stored by `FileStorage` (`common/storage/file-storage.service.ts`) under `STORAGE_LOCAL_PATH`, with server-generated keys and path-traversal checks, and **nothing is served statically**. Reads of website keys (`blog/`, `client-reviews/`) fall back to the bundled media under `SEED_DATA_PATH/media`, which is never written to. Add `FileStorage` to a module's providers to reuse it.
+  - Files are stored by `FileStorage` (`common/storage/file-storage.service.ts`) under `STORAGE_LOCAL_PATH`, with server-generated keys and path-traversal checks, and **nothing is served statically**. Website media uploaded in the app goes under `WEBSITE_UPLOADS_PATH` instead, one folder per section (`blogs/`, `reviews/`, `works/`: `WEBSITE_UPLOAD_PREFIXES`, `REVIEW_STORAGE_PREFIXES`; a review or work upload route names its section with `UploadSection`). Reads of the legacy website keys (`blog/`, `client-reviews/`) fall back to the bundled media under `SEED_DATA_PATH/media`, which is never written to. Add `FileStorage` to a module's providers to reuse it.
 - **File storage and failed transactions** (receipts, patient attachments and blog covers):
   - Every upload gets a fresh random key, and the file is written before the transaction that records it. If that transaction fails (row, audit entry, constraint, connection), the service removes **only that new key** (`FileStorage.discard`) and the client gets the original error. A failed cleanup is logged as a warning and never hides the original error.
   - Replaced expense receipts are **kept** on purpose: the expense points to the newest one, and every earlier one is still referenced by its `EXPENSE_RECEIPT_UPLOADED` audit entry. Nothing ever deletes them. Replaced blog covers follow the same rule (`BLOG_POST_UPDATED` keeps the old `coverImageKey`).
-  - A process crash between writing the file and committing can still leave an orphan. `npm run storage:orphans` lists files under `patients/`, `expenses/`, `blog/` and `client-reviews/` that no row points to (attachments: `patient_attachments.file_key`; receipts: the expense or any receipt audit entry; covers: `blog_posts.cover_image_key`, deleted posts included, or a `BLOG_POST_UPDATED` entry; review attachments: `client_review_attachments.file_key`, removed ones included) and that are older than 60 minutes (`-- --min-age-minutes=N`, at least 10, so running uploads are never touched). Other folders are ignored. It is a dry run unless you pass `-- --delete`.
+  - A process crash between writing the file and committing can still leave an orphan. `npm run storage:orphans` lists files under `patients/`, `expenses/`, `blog/`, `blogs/`, `client-reviews/`, `reviews/` and `works/` that no row points to (attachments: `patient_attachments.file_key`; receipts: the expense or any receipt audit entry; covers: the current `blog_posts.cover_image_key` of posts not deleted; review and previous work attachments: `client_review_attachments.file_key` of active attachments of entries not deleted; so a website file whose removal failed is listed too) and that are older than 60 minutes (`-- --min-age-minutes=N`, at least 10, so running uploads are never touched). Other folders are ignored. It is a dry run unless you pass `-- --delete`.
 - Categories: the OWNER creates, renames and (de)activates them; the RECEPTIONIST can read them.
 
 ### `clinical` (clinical records)
@@ -920,9 +921,9 @@ Articles the OWNER writes in the staff UI and the public website shows (`blog_po
 
 **OWNER** (`@Auth(OWNER)`):
 - `POST /blog-posts` (multipart): `title` (≤ 200), `description` (≤ 500), `keywords` (repeat the field once per keyword), `category`, `content` (HTML) and the cover image in the `image` file field. Returns the post with `author: { id, name }`.
-- `PATCH /blog-posts/:id` (multipart, or JSON without an image): only the fields sent change; a new `image` replaces the cover, without one it stays.
+- `PATCH /blog-posts/:id` (multipart, or JSON without an image): only the fields sent change; a new `image` replaces the cover, without one it stays. A replaced cover's file is deleted from disk once the edit is committed (its key stays in the audit history; a bundled cover in `seed-data/media` is never deleted).
 - `GET /blog-posts?category=&page=&limit=` (newest first, without the content) and `GET /blog-posts/:id` (with the content).
-- `DELETE /blog-posts/:id` (204) removes it **for good**: `deleted_at` is set (the row and its cover stay), it is gone from every list, and every endpoint (staff and public) answers 404 for it.
+- `DELETE /blog-posts/:id` (204) removes it **for good**: `deleted_at` is set (the row stays), it is gone from every list, and every endpoint (staff and public) answers 404 for it. Its cover file is deleted from disk once the deletion is committed, with any earlier cover still left there (a bundled cover in `seed-data/media` never is).
 
 **Public** (`@Public`, no login):
 - `GET /public/blog-posts?category=&page=&limit=`: newest first, paginated like every list, `{ id, title, description, category, createdAt, updatedAt }` per card.
@@ -959,7 +960,9 @@ or disk.
   added and `removeAttachmentIds` (repeat the field) takes attachments off, all in one transaction. An id that is not
   an active attachment of this review is a 404.
 - `DELETE /client-reviews/:id` (204): `deleted_at` is set; 404 everywhere afterwards. Removed attachments get their
-  own `deleted_at`. Rows and files stay (business data is never hard deleted).
+  own `deleted_at`. The rows stay (business data is never hard deleted); the files are deleted from disk once the
+  change is committed: an attachment's when `PATCH` takes it off, all of a review's when it is deleted (bundled files
+  in `seed-data/media` never are).
 
 **Rules:**
 - Attachments: JPG, PNG, WEBP or PDF checked by magic bytes (422 `UNSUPPORTED_FILE_TYPE`), at most 5 MB each (413),

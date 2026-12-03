@@ -21,7 +21,8 @@ import { ClientReviewAttachment } from './client-review-attachment.entity.js';
  * A client's review (testimonial) or a previous work of the clinic (see
  * ClientReviewSection), managed by the OWNER only. The published ones are on
  * the website: their text, pictures and video (never their PDFs).
- * deleted_at removes the entry for good (the row and its files stay).
+ * deleted_at removes the entry for good (the row stays; its files are
+ * deleted from disk).
  * Only a VIDEO entry may have no text ('').
  */
 @Entity('client_reviews')

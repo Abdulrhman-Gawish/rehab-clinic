@@ -1,5 +1,5 @@
 # The backend API on its own. The root docker-compose.yml includes this file (project "rehab-clinic"), so both manage
-# the same container and the same uploads volume.
+# the same container, the same uploads volume and the same uploads folder.
 #
 #   docker compose -f backend/docker-compose.yml build
 #   docker compose -f backend/docker-compose.yml up -d      # needs the db service up: database/docker-compose.yml
@@ -10,7 +10,8 @@
 # http://127.0.0.1:${BACKEND_PORT:-3000}/api/v1.
 #
 # Files: the bundled website content (backend/seed-data, from the repository) is baked into the image, read-only.
-# Everything uploaded at run time goes to the `storage` volume.
+# Website media uploaded at run time (blog covers, files of reviews and previous works) goes to backend/uploads/ in the
+# project folder: blogs/, reviews/, works/. Every other upload (patients, expenses) goes to the `storage` volume.
 #
 # Configuration:
 #   backend/.env    application settings and secrets (copy backend/.env.example)
@@ -36,6 +37,8 @@ services:
       DB_HOST: db
       DB_PORT: '5432'
       STORAGE_LOCAL_PATH: /app/storage
+      # The website media uploaded in the app: the backend/uploads folder, mounted below.
+      WEBSITE_UPLOADS_PATH: /app/uploads
       # The bundled website content inside the image (records + media).
       SEED_DATA_PATH: /app/seed-data
       # Requests arrive through the frontend's nginx (one proxy hop), so the audit log records the client IP.
@@ -44,9 +47,13 @@ services:
       # Loopback only: for Swagger and checks from this machine. Browsers reach the API through the frontend (/api).
       - '127.0.0.1:${BACKEND_PORT:-3000}:3000'
     volumes:
-      # Files uploaded at run time (expense receipts, patient attachments, blog covers, review and previous work
-      # files). Survives recreation and rebuilds. The bundled website media is not here: it is in the image.
+      # Private files uploaded at run time (expense receipts, patient attachments), and the copies of the legacy
+      # website's media made by its import (blog/, client-reviews/). Survives recreation and rebuilds. The bundled
+      # website media is not here: it is in the image.
       - storage:/app/storage
+      # The website media uploaded in the app, in the project folder: backend/uploads/blogs (blog covers),
+      # backend/uploads/reviews (client reviews), backend/uploads/works (previous works). Pictures and videos.
+      - ./uploads:/app/uploads
     networks:
       - data
       - web

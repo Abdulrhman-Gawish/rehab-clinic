@@ -44,9 +44,10 @@ COPY --from=build /app/dist ./dist
 COPY docker-entrypoint.sh ./
 # Stops the build if a media file is missing or is a Git LFS pointer (a clone made without Git LFS).
 RUN node dist/database/check-bundled-content.js
-# The code stays owned by root (read-only for the app). Only storage/ is writable: uploads go there, on a volume.
+# The code stays owned by root (read-only for the app). Only storage/ and uploads/ are writable: uploads go there,
+# on the volume and on the project's backend/uploads folder (docker-compose.yml).
 # (A recursive chown of /app would copy node_modules into a second layer.)
-RUN mkdir -p storage && chown node:node storage
+RUN mkdir -p storage uploads && chown node:node storage uploads
 USER node
 EXPOSE 3000
 # GET /api/v1/health answers 200 only when the database answers too.

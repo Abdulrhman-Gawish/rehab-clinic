@@ -1,7 +1,9 @@
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { UserRole } from '../src/common/enums/user-role.enum.js';
+import { FileStorage } from '../src/common/storage/file-storage.service.js';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity.js';
+import { ClientReviewAttachment } from '../src/modules/client-reviews/entities/client-review-attachment.entity.js';
 import {
   createLoggedInUser,
   bearer,
@@ -148,6 +150,12 @@ describe('Previous works and the public reviews (e2e)', () => {
       isPublished: false,
       attachments: [{ mimeType: 'video/mp4' }, { mimeType: 'image/png' }],
     });
+    // A work's files go to the works/ folder, never the reviews' one.
+    const rows = await ctx.dataSource
+      .getRepository(ClientReviewAttachment)
+      .findBy({ reviewId: res.body.id });
+    const keys = rows.map((row) => row.fileKey.replace(/[0-9a-f-]{36}/, 'ID'));
+    expect(keys.sort()).toEqual(['works/ID.mp4', 'works/ID.png']);
 
     const audit = await ctx.dataSource.getRepository(AuditLog).find({
       where: { entityId: res.body.id },
@@ -394,7 +402,34 @@ describe('Previous works and the public reviews (e2e)', () => {
       .get(api(`/public/client-reviews/${r.id}`))
       .expect(404);
 
-    const w = await work({ isPublished: true });
+    const w = await work({ isPublished: true }, [
+      [MP4, 'v.mp4'],
+      [PNG, 'poster.png'],
+    ]);
+    const files = (
+      await ctx.dataSource
+        .getRepository(ClientReviewAttachment)
+        .findBy({ reviewId: w.id })
+    ).map((row) => row.fileKey);
+    const storage = ctx.app.get(FileStorage, { strict: false });
+    const listed = async () => (await storage.list('works/')).map((f) => f.key);
+    expect(await listed()).toEqual(expect.arrayContaining(files));
+    // Taking the poster off deletes its file at once.
+    const poster = fileOf(w, 'image/');
+    await request(server)
+      .patch(api(`/previous-works/${w.id}`))
+      .set(as(owner))
+      .send({ removeAttachmentIds: [poster.id] })
+      .expect(200);
+    const posterKey = (
+      await ctx.dataSource
+        .getRepository(ClientReviewAttachment)
+        .findOneByOrFail({ id: poster.id })
+    ).fileKey;
+    expect(await listed()).not.toContain(posterKey);
+    expect(await listed()).toEqual(
+      expect.arrayContaining(files.filter((key) => key !== posterKey)),
+    );
     await request(server)
       .delete(api(`/previous-works/${w.id}`))
       .set(as(owner))
@@ -402,6 +437,11 @@ describe('Previous works and the public reviews (e2e)', () => {
     await publicFile(
       `/public/previous-works/${w.id}/files/${w.attachments[0].id}`,
     ).expect(404);
+    // Deleting the work deleted its video (and the poster) from disk.
+    expect(files).toHaveLength(2);
+    for (const key of files) {
+      await expect(storage.get(key)).rejects.toThrow('File not found');
+    }
   });
 
   it('website: a video is served in parts (206), whole without a Range (200), 416 past the end', async () => {

@@ -18,7 +18,8 @@ Contents: [Architecture](#1-architecture) · [Folders](#2-folder-structure) · [
                  │  UI + SPA fallback             wait for db → migrations       no published port           │
                  │  /api/ → backend:3000          → seeds → API :3000            volume db_data              │
                  │  network: web                  networks: web + data           network: data (internal)   │
-                 │                                volume storage (uploads)                                   │
+                 │                                volume storage (private uploads)                           │
+                 │                                backend/uploads/ (website media, project folder)           │
                  │                                seed-data/ (in the image)                                  │
                  │                                127.0.0.1:3000 (this machine only)                         │
                  └─────────────────────────────────────────────────────────────────────────────────────────┘
@@ -27,7 +28,7 @@ Contents: [Architecture](#1-architecture) · [Folders](#2-folder-structure) · [
 | Service | Image | Listens on | Reachable from | Persistent data |
 |---|---|---|---|---|
 | `db` | `database/Dockerfile` (official `postgres:16-alpine` + UTC + health check) | 5432 | the backend only (`data` network, internal) | volume `rehab-clinic_db_data` |
-| `backend` | `backend/Dockerfile` (Node 24 Alpine, compiled NestJS, user `node`, the bundled website content) | 3000 | the frontend (`web` network), and `127.0.0.1:${BACKEND_PORT:-3000}` on the host | volume `rehab-clinic_storage` (uploads) |
+| `backend` | `backend/Dockerfile` (Node 24 Alpine, compiled NestJS, user `node`, the bundled website content) | 3000 | the frontend (`web` network), and `127.0.0.1:${BACKEND_PORT:-3000}` on the host | volume `rehab-clinic_storage` (private uploads), folder `backend\uploads` (website media) |
 | `frontend` | `frontend/Dockerfile` (Vite build served by unprivileged nginx 1.30, uid 101) | 8080 | everyone: `${FRONTEND_PORT:-8080}` on the host | none |
 
 - **One origin.** The browser loads the UI and calls the API at `/api/v1` on the *same* address; nginx forwards `/api/`
@@ -241,6 +242,7 @@ Three `.env` files, one per service, each next to its `.env.example` (the templa
 | `CLINIC_TIMEZONE`, `SLOT_INTERVAL_MINUTES`, `BOOKING_MIN_LEAD_MINUTES`, `BOOKING_MAX_DAYS_AHEAD`, `BOOKING_MAX_ACTIVE_PER_PHONE`, `BACKDATE_MAX_DAYS` | see `backend\.env.example` | API (booking rules) | as set |
 | `RECEPTIONIST_MAX_DISCOUNT_PERCENT`, `BILLING_OVERDUE_DAYS`, `CLINIC_NAME`, `CLINIC_PHONE` | see `backend\.env.example` | API (billing, receipts) | as set |
 | `STORAGE_LOCAL_PATH` | `./storage` | API, `storage:orphans` | fixed `/app/storage` (volume) |
+| `WEBSITE_UPLOADS_PATH` | empty (= `STORAGE_LOCAL_PATH`) | API, `storage:orphans` | fixed `/app/uploads` (`backend\uploads`) |
 | `SEED_OWNER_NAME` / `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` | required on a fresh database | seed (`npm run seed`, Docker start), only while there is no OWNER; frontend dev server (quick-login button) | read on the first start only |
 | `QUICK_LOGIN` | `true` | frontend dev server only | not used; the frontend image is always built with `false` |
 | `API_PROXY_TARGET` | `http://localhost:3000` | frontend dev server only (commented out in the template) | not used |
@@ -249,7 +251,8 @@ Three `.env` files, one per service, each next to its `.env.example` (the templa
 The backend container receives the whole `backend\.env`, so the development-only lines (`DB_TEST_DATABASE`,
 `QUICK_LOGIN`, `API_PROXY_TARGET`, `PGADMIN_*`) end up in its environment unused. On a production server leave them out.
 
-Set inside the images, not through `.env`: backend `NODE_ENV=production`, `PORT=3000`, `STORAGE_LOCAL_PATH=/app/storage`;
+Set inside the images or by `backend\docker-compose.yml`, not through `.env`: backend `NODE_ENV=production`,
+`PORT=3000`, `STORAGE_LOCAL_PATH=/app/storage`, `WEBSITE_UPLOADS_PATH=/app/uploads`;
 database `TZ=UTC`, `PGTZ=UTC`; frontend `QUICK_LOGIN=false` (build), `BACKEND_URL` default and `NGINX_ENVSUBST_FILTER`.
 
 No longer read by anything (now constants in `src/modules/auth/auth.constants.ts` and the throttle decorators):
@@ -284,7 +287,7 @@ There is no demo data, and no step deletes, truncates or overwrites anything.
 | `docker compose down`, then `up -d` | kept (containers are recreated, volumes are reused) |
 | `docker compose up -d --build`, rebuilding images, `docker compose build --pull` | kept |
 | Rebooting the machine (containers restart by themselves: `restart: unless-stopped`) | kept |
-| `docker compose down -v`, `docker volume rm …`, `docker volume prune`, `docker system prune --volumes` | **deleted for good** (the next start adds only the bundled website content again, as it ships in the repository: everything else, edits of that content included, comes back only from a backup) |
+| `docker compose down -v`, `docker volume rm …`, `docker volume prune`, `docker system prune --volumes` | **deleted for good** (the next start adds only the bundled website content again, as it ships in the repository: everything else, edits of that content included, comes back only from a backup). The folder `backend\uploads` is not a volume and stays, but without the database its files belong to nothing |
 
 ### Inspect the database
 
@@ -305,6 +308,7 @@ docker compose exec -T db sh -c 'pg_dump -U $POSTGRES_USER -d $POSTGRES_DB -Fc -
 docker compose cp db:/tmp/clinic.dump ".\backups\clinic_$stamp.dump"
 docker compose exec -T db rm /tmp/clinic.dump
 docker compose cp backend:/app/storage ".\backups\storage_$stamp"
+Copy-Item -Recurse backend\uploads ".\backups\uploads_$stamp"
 ```
 
 Keep copies off this machine. `backups\` holds patient data: protect it like the database.
@@ -320,12 +324,14 @@ already has.
 ```powershell
 $dump  = ".\backups\clinic_2026-11-11_1837.dump"      # your files
 $files = ".\backups\storage_2026-11-11_1837"
+$media = ".\backups\uploads_2026-11-11_1837"
 docker compose up -d --wait db                         # the database only: the backend must not create tables first
 docker compose cp $dump db:/tmp/clinic.dump
 docker compose exec -T db sh -c 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --no-owner --exit-on-error /tmp/clinic.dump && rm /tmp/clinic.dump'
 docker compose up -d --wait                            # backend: "No migrations are pending", "Owner seed skipped"
 docker compose cp "$files\." backend:/app/storage
 docker compose exec -T -u root backend chown -R node:node /app/storage
+Copy-Item -Recurse -Force "$media\*" backend\uploads\
 ```
 
 ### Change the database password
@@ -340,17 +346,24 @@ docker compose up -d                                    # recreates the backend 
 
 ## 8. Uploaded files
 
-Files come from two places, and the API streams both only after its permission checks (nothing is served directly):
+Files come from three places, and the API streams them only after its permission checks (nothing is served
+directly):
 
 | Files | Where | Written |
 |---|---|---|
-| Everything uploaded in the app: expense receipts, patient attachments, blog covers, files of client reviews and previous works | `/app/storage`, on the named volume `rehab-clinic_storage` | by the app, at run time |
+| Website media uploaded in the app: blog covers, pictures, PDFs and videos of client reviews and previous works | the project folder `backend\uploads\` (`blogs\`, `reviews\`, `works\`), mounted at `/app/uploads` (`backend\uploads\README.md`) | by the app, at run time |
+| Private uploads: expense receipts, patient attachments; and the copies the legacy import made of the legacy website's media (`blog/`, `client-reviews/`) | `/app/storage`, on the named volume `rehab-clinic_storage` | by the app, at run time |
 | The bundled website media: covers of the bundled blog posts, pictures and videos of the bundled works and reviews | `/app/seed-data/media`, inside the backend image (from `backend/seed-data` in the repository) | never: read-only |
 
-A website file is looked up in the volume first, then in the image. Patient and expense files are only ever read from
-the volume. The volume survives `down`, rebuilds and recreation exactly like the database. Back it up together with
-the database (section 7): a dump without the files, or the files without the dump, is incomplete. The bundled media
-needs no backup: it is in the repository.
+A file's storage key decides where it is: `blogs/`, `reviews/` and `works/` keys in `backend\uploads`; the legacy
+`blog/` and `client-reviews/` keys in the volume first, then in the image; patient and expense files only in the
+volume. The volume and the folder survive `down`, rebuilds and recreation exactly like the database. Back both up
+together with the database (section 7): a dump without the files, or the files without the dump, is incomplete. The
+bundled media needs no backup: it is in the repository. `backend\uploads` is git-ignored: its files are the clinic's
+content, not code.
+
+On Docker Desktop (Windows, macOS) the container can always write to `backend\uploads`. On a Linux host the folder
+must be writable by the container's user (uid 1000): `sudo chown -R 1000:1000 backend/uploads`.
 
 Files left behind by a crash between upload and save can be listed (dry run) with
 `docker compose exec backend node dist/database/storage-orphans.js`.

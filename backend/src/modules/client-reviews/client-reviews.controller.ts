@@ -71,15 +71,20 @@ import {
   UpdateClientReviewDto,
   UpdatePreviousWorkDto,
 } from './dto/client-review.dto.js';
-import type { ReviewUploadFile } from './review-upload.storage.js';
+import {
+  UploadSection,
+  type ReviewUploadFile,
+} from './review-upload.storage.js';
 
 // Guards run before interceptors: a non-OWNER gets 403 before any file is
 // read. The files stream to disk through the module's ReviewUploadStorage,
-// which also enforces the per-file size limits (5 MB, a video 200 MB).
+// which also enforces the per-file size limits (5 MB, a video 200 MB), into
+// the section's folder (reviews/ or works/).
 // Browsers send UTF-8 file names (Arabic ones too); busboy would read them
 // as latin1 by default.
-const AttachmentsUpload = () =>
+const AttachmentsUpload = (section: ClientReviewSection) =>
   UseInterceptors(
+    new UploadSection(section),
     FilesInterceptor(REVIEW_ATTACHMENTS_FIELD, REVIEW_ATTACHMENTS_MAX, {
       limits: { files: REVIEW_ATTACHMENTS_MAX },
       defParamCharset: 'utf8',
@@ -154,7 +159,7 @@ export class ClientReviewsController {
   constructor(private readonly reviews: ClientReviewsService) {}
 
   @Post()
-  @AttachmentsUpload()
+  @AttachmentsUpload(ClientReviewSection.CLIENT_REVIEW)
   @ApiOperation({
     summary: 'Add a review (multipart: fields + `attachments` files)',
     description:
@@ -200,7 +205,7 @@ export class ClientReviewsController {
   }
 
   @Patch(':id')
-  @AttachmentsUpload()
+  @AttachmentsUpload(ClientReviewSection.CLIENT_REVIEW)
   @ApiOperation({
     summary: 'Edit a review (multipart or JSON; only the fields sent change)',
     description:
@@ -273,7 +278,7 @@ export class PreviousWorksController {
   constructor(private readonly reviews: ClientReviewsService) {}
 
   @Post()
-  @AttachmentsUpload()
+  @AttachmentsUpload(ClientReviewSection.PREVIOUS_WORK)
   @ApiOperation({
     summary: 'Add a previous work (multipart: fields + `attachments` files)',
     description:
@@ -320,7 +325,7 @@ export class PreviousWorksController {
   }
 
   @Patch(':id')
-  @AttachmentsUpload()
+  @AttachmentsUpload(ClientReviewSection.PREVIOUS_WORK)
   @ApiOperation({
     summary: 'Edit a previous work (multipart or JSON; only the fields sent)',
   })

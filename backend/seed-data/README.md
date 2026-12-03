@@ -42,7 +42,7 @@ database never had, in one transaction:
 
 **Files.** The media is never copied into the uploads volume: the API reads it in place, read-only, from the image
 (`/app/seed-data/media`, `SEED_DATA_PATH`). `FileStorage` looks for a key in the uploads (`STORAGE_LOCAL_PATH`, the
-`storage` volume) first, then, for website media only (`blog/`, `client-reviews/`), here. Everything goes through the
+`storage` volume) first, then, for the bundle's keys only (`blog/`, `client-reviews/`), here. Everything goes through the
 same endpoints and permission checks as uploaded files: the website gets blog covers and the pictures and video of
 published entries; PDFs and unpublished entries stay with the OWNER; nothing is served statically.
 
@@ -51,13 +51,17 @@ published entries; PDFs and unpublished entries stay with the OWNER; nothing is 
 The bundle is the starting point; the database is what the website shows. After the seed:
 
 - **Edits** in the staff app (text, keywords, publishing) change the database rows only. A replaced cover or a new
-  file is uploaded to the `storage` volume. The bundle never changes at run time.
+  file is uploaded to the project folder `backend/uploads/` (`blogs/`, `reviews/`, `works/`: its README). A bundled
+  file that is replaced or taken off just stops being used: the bundle never changes at run time.
 - **Deletions** stay: the row keeps its `deleted_at`, and `bundled_content` keeps the item from being added again
-  (even if its row were removed by hand).
-- **New content** written in the app is ordinary runtime content (rows + `storage` volume), never mixed with the bundle.
+  (even if its row were removed by hand). Deleting an item deletes its files from the uploads (`backend/uploads/`,
+  the `storage` volume), never from the bundle: the bundled media is read-only.
+- **New content** written in the app is ordinary runtime content (rows + `backend/uploads/`), never mixed with the
+  bundle.
 
-So restarts, rebuilds and new deployments never undo what the OWNER did. Back up the database and the `storage` volume
-as before (docs/DOCKER.md): the bundle restores the original content, the backups restore everything changed since.
+So restarts, rebuilds and new deployments never undo what the OWNER did. Back up the database, the `storage` volume
+and `backend/uploads/` (docs/DOCKER.md): the bundle restores the original content, the backups restore everything
+changed since.
 
 ## Changing the bundle
 

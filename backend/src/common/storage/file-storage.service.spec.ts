@@ -96,6 +96,47 @@ describe('FileStorage', () => {
     expect(await readAll(fromEnv, 'blog/cover.jpg')).toBe('bundled');
   });
 
+  it('keeps website uploads in WEBSITE_UPLOADS_PATH, one folder per section, and the rest in STORAGE_LOCAL_PATH', async () => {
+    const website = join(tmp, 'uploads');
+    const split = FileStorage.fromEnv({
+      STORAGE_LOCAL_PATH: root,
+      WEBSITE_UPLOADS_PATH: website,
+      SEED_DATA_PATH: join(tmp, 'seed-data'),
+    });
+    const keys = ['blogs/c.jpg', 'reviews/r.mp4', 'works/w.png'];
+    for (const key of keys) await split.put(key, Buffer.from(key));
+    await split.put('patients/p1/a.pdf', Buffer.from('private'));
+    await split.put('blog/legacy.jpg', Buffer.from('legacy'));
+
+    for (const key of keys) {
+      expect(await readFile(join(website, key), 'utf8')).toBe(key);
+      expect(await readAll(split, key)).toBe(key);
+      expect(
+        (await split.list(key.split('/')[0] + '/')).map((f) => f.key),
+      ).toEqual([key]);
+    }
+    // Private files and the legacy website's keys stay in STORAGE_LOCAL_PATH.
+    expect(await readFile(join(root, 'patients/p1/a.pdf'), 'utf8')).toBe(
+      'private',
+    );
+    expect(await readFile(join(root, 'blog/legacy.jpg'), 'utf8')).toBe(
+      'legacy',
+    );
+    // Not where the other setting would look.
+    await expect(storage.get('blogs/c.jpg')).rejects.toThrow('File not found');
+
+    await split.delete('works/w.png');
+    expect(await split.list('works/')).toEqual([]);
+    // The bundled layer is only for the legacy keys.
+    await bundle('reviews/x.png', 'x');
+    await expect(split.get('reviews/x.png')).rejects.toThrow('File not found');
+  });
+
+  it('without WEBSITE_UPLOADS_PATH, keeps website uploads under STORAGE_LOCAL_PATH', async () => {
+    await storage.put('reviews/r.png', Buffer.from('r'));
+    expect(await readFile(join(root, 'reviews/r.png'), 'utf8')).toBe('r');
+  });
+
   it('puts, lists and deletes a file; delete is idempotent', async () => {
     await storage.put('patients/p1/a.png', Buffer.from('x'));
     expect((await storage.list('patients/')).map((f) => f.key)).toEqual([

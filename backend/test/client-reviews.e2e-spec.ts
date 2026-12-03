@@ -28,7 +28,7 @@ import {
 vi.hoisted(() => {
   process.env.STORAGE_LOCAL_PATH = '.tmp/e2e-storage';
 });
-const STORED_DIR = '.tmp/e2e-storage/client-reviews';
+const STORED_DIR = '.tmp/e2e-storage/reviews';
 
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -211,7 +211,7 @@ describe('Client reviews (e2e)', () => {
       .getRepository(ClientReviewAttachment)
       .findBy({ reviewId: res.body.id });
     for (const row of rows) {
-      expect(row.fileKey).toMatch(/^client-reviews\/[0-9a-f-]{36}\.(png|pdf)$/);
+      expect(row.fileKey).toMatch(/^reviews\/[0-9a-f-]{36}\.(png|pdf)$/);
       expect(row.uploadedById).toBe(owner.id);
     }
   });
@@ -343,7 +343,7 @@ describe('Client reviews (e2e)', () => {
     expect(await storedFiles()).toBe(before);
   });
 
-  it('attachments: the orphan sweep keeps recorded files (removed ones too) and finds unrecorded ones', async () => {
+  it('attachments: taking a file off deletes it from disk; the orphan sweep keeps only files in use', async () => {
     const review = await created({}, [
       [PNG, 'kept.png'],
       [PDF, 'removed.pdf'],
@@ -352,12 +352,43 @@ describe('Client reviews (e2e)', () => {
       removeAttachmentIds: review.attachments[1].id,
     }).expect(200);
     const storage = ctx.app.get(FileStorage);
-    const stray = 'client-reviews/00000000-0000-4000-8000-000000000000.png';
-    await storage.put(stray, PNG);
-    try {
-      const rows = await ctx.dataSource
+    const rows = await ctx.dataSource
+      .getRepository(ClientReviewAttachment)
+      .findBy({ reviewId: review.id });
+    const [kept] = rows.filter((r) => !r.deletedAt).map((r) => r.fileKey);
+    const [removed] = rows.filter((r) => r.deletedAt).map((r) => r.fileKey);
+    // The removed file is gone from disk; the kept one is still served.
+    await expect(storage.get(removed)).rejects.toThrow('File not found');
+    const file = await download(review.id, review.attachments[0].id).expect(
+      200,
+    );
+    expect(Buffer.compare(file.body as Buffer, PNG)).toBe(0);
+    // An edit that takes nothing off removes nothing.
+    await update(review.id, { clientName: 'Still Here' }).expect(200);
+    await download(review.id, review.attachments[0].id).expect(200);
+
+    // A deleted review's file whose removal failed.
+    const gone = await created({}, [[PNG, 'gone.png']]);
+    await request(server)
+      .delete(api(`/client-reviews/${gone.id}`))
+      .set(as(owner))
+      .expect(204);
+    const goneFile = (
+      await ctx.dataSource
         .getRepository(ClientReviewAttachment)
-        .findBy({ reviewId: review.id });
+        .findOneByOrFail({ reviewId: gone.id })
+    ).fileKey;
+    // Each section's folder, and the legacy website's prefix; and a removed
+    // file whose removal failed.
+    const strays = [
+      ...['reviews/', 'works/', 'client-reviews/'].map(
+        (prefix) => `${prefix}00000000-0000-4000-8000-000000000000.png`,
+      ),
+      goneFile,
+      removed,
+    ];
+    for (const stray of strays) await storage.put(stray, PNG);
+    try {
       const orphans = (
         await findOrphans(
           storage,
@@ -366,10 +397,10 @@ describe('Client reviews (e2e)', () => {
           10,
         )
       ).map((o) => o.key);
-      expect(orphans).toContain(stray);
-      for (const row of rows) expect(orphans).not.toContain(row.fileKey);
+      for (const stray of strays) expect(orphans).toContain(stray);
+      expect(orphans).not.toContain(kept);
     } finally {
-      await storage.delete(stray);
+      for (const stray of strays) await storage.delete(stray);
     }
   });
 
@@ -427,7 +458,7 @@ describe('Client reviews (e2e)', () => {
     const row = await ctx.dataSource
       .getRepository(ClientReviewAttachment)
       .findOneByOrFail({ id: video.id });
-    expect(row.fileKey).toMatch(/^client-reviews\/[0-9a-f-]{36}\.mp4$/);
+    expect(row.fileKey).toMatch(/^reviews\/[0-9a-f-]{36}\.mp4$/);
 
     // MOV (iPhone) and WEBM; with text too. Videos may be larger than 5 MB.
     const big = Buffer.concat([MOV, Buffer.alloc(6 * 1024 * 1024)]);
@@ -833,9 +864,27 @@ describe('Client reviews (e2e)', () => {
 
   // ---------- delete ----------
 
-  it('delete: gone from the list and 404 everywhere afterwards (row and files kept, audited)', async () => {
-    const review = await created({}, [[PNG, 'p.png']]);
-    const keep = await created({ clientName: 'Keep Me' });
+  it('delete: gone from the list and 404 everywhere afterwards (rows kept, audited, every file deleted)', async () => {
+    const storage = ctx.app.get(FileStorage);
+    const review = await created({}, [
+      [PNG, 'p.png'],
+      [PDF, 'removed.pdf'],
+    ]);
+    // A file taken off earlier: already deleted from disk then.
+    await update(review.id, {
+      removeAttachmentIds: review.attachments[1].id,
+    }).expect(200);
+    const keep = await created({ clientName: 'Keep Me' }, [[PNG, 'k.png']]);
+    const keysOf = async (reviewId: string) =>
+      (
+        await ctx.dataSource
+          .getRepository(ClientReviewAttachment)
+          .findBy({ reviewId })
+      ).map((row) => row.fileKey);
+    const deletedFiles = await keysOf(review.id);
+    expect(deletedFiles).toHaveLength(2);
+    const before = (await storage.list('reviews/')).map((f) => f.key);
+    expect(deletedFiles.filter((key) => before.includes(key))).toHaveLength(1);
 
     await request(server)
       .delete(api(`/client-reviews/${review.id}`))
@@ -865,6 +914,15 @@ describe('Client reviews (e2e)', () => {
       oldValues: { clientName: REVIEW.clientName },
       newValues: { deleted: true },
     });
+
+    // Both files are gone from disk (the rows keep their keys); the other
+    // review's file stays.
+    expect(await keysOf(review.id)).toEqual(
+      expect.arrayContaining(deletedFiles),
+    );
+    const stored = (await storage.list('reviews/')).map((f) => f.key);
+    for (const key of deletedFiles) expect(stored).not.toContain(key);
+    for (const key of await keysOf(keep.id)) expect(stored).toContain(key);
   });
 
   // ---------- access ----------

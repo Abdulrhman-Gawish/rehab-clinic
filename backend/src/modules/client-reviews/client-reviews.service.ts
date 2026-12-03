@@ -146,8 +146,9 @@ function checkReview(
  * within one section: an entry of the other section is a 404. An entry is
  * written with its attachments in one request; PATCH changes the fields
  * sent, adds new files and removes attachments by id. DELETE and removed
- * attachments are soft (deleted_at): rows and files stay, the API answers
- * 404 for them. Files arrive already stored (ReviewUploadStorage checked
+ * attachments are soft (deleted_at): the rows stay, the API answers 404 for
+ * them, and their files are deleted from disk once the change is committed.
+ * Files arrive already stored (ReviewUploadStorage checked
  * their content and size): JPG, PNG, WEBP or PDF of 5 MB, or one MP4, MOV or
  * WEBM video of 200 MB; at most 10 per entry. Whatever fails after that
  * discards the request's files, so a refused request leaves nothing behind.
@@ -298,8 +299,8 @@ export class ClientReviewsService {
   ): Promise<ClientReviewResponseDto> {
     const rules = SECTIONS[section];
     const stored = this.received(files);
-    await this.dataSource
-      .transaction(async (manager) => {
+    const removedFiles = await this.dataSource
+      .transaction(async (manager): Promise<string[]> => {
         const repository = manager.getRepository(ClientReview);
         const review = await repository.findOne({
           where: { id, section, deletedAt: IsNull() },
@@ -340,7 +341,7 @@ export class ClientReviewsService {
 
         const changes = diffValues(before, review, rules.auditFields);
         const filesChanged = removed.length > 0 || stored.length > 0;
-        if (!changes && !filesChanged) return;
+        if (!changes && !filesChanged) return [];
 
         if (changes) {
           await repository.save(review);
@@ -374,22 +375,28 @@ export class ClientReviewsService {
           { oldValues, newValues },
           manager,
         );
+        return removed.map((a) => a.fileKey);
       })
       .catch(async (error: unknown) => {
         await this.discardAll(stored);
         throw error;
       });
+    // The removed attachments' files, once the edit is committed (a bundled
+    // file in seed-data/media is never removed: only its copy in the uploads).
+    for (const key of removedFiles) await this.storage.discard(key);
     return this.findOne(section, id);
   }
 
-  // For good: out of the list, 404 afterwards. The rows and files stay.
+  // For good: out of the list, 404 afterwards. The rows stay (audit, the
+  // bundled-content ledger); every file of the entry is deleted from disk
+  // once the deletion is committed (removed ones too, in case one was left).
   async remove(
     section: ClientReviewSection,
     id: string,
     actor: Actor,
   ): Promise<void> {
     const rules = SECTIONS[section];
-    await this.dataSource.transaction(async (manager) => {
+    const files = await this.dataSource.transaction(async (manager) => {
       const review = await manager.findOne(ClientReview, {
         where: { id, section, deletedAt: IsNull() },
         lock: { mode: 'pessimistic_write' },
@@ -408,7 +415,14 @@ export class ClientReviewsService {
         },
         manager,
       );
+      return manager.getRepository(ClientReviewAttachment).find({
+        select: { fileKey: true },
+        where: { reviewId: id },
+      });
     });
+    // A bundled file (seed-data/media) is never removed: only its copy in
+    // the uploads, if any.
+    for (const { fileKey } of files) await this.storage.discard(fileKey);
   }
 
   // An active attachment of an active entry; anything else is a 404.

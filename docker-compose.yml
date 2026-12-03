@@ -3,7 +3,8 @@
 #   database/docker-compose.yml   db        PostgreSQL 16, volume db_data, no published port
 #   backend/docker-compose.yml    backend   NestJS API; waits for the database, runs the pending migrations, creates
 #                                           the first OWNER on a fresh database and adds the bundled website content
-#                                           (backend/seed-data, in the image) it never had; volume storage (uploads)
+#                                           (backend/seed-data, in the image) it never had; volume storage (private
+#                                           uploads) and the folder backend/uploads (website media uploaded in the app)
 #   frontend/docker-compose.yml   frontend  nginx: the UI on http://localhost:8080, forwards /api to the backend
 #
 #   docker compose up -d --build --wait   build, start everything and wait until all three are healthy

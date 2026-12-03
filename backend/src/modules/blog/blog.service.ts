@@ -13,6 +13,7 @@ import {
 import type { Actor } from '../../common/interfaces/authenticated-request.interface.js';
 import {
   FileStorage,
+  WEBSITE_UPLOAD_PREFIXES,
   type StoredFile,
 } from '../../common/storage/file-storage.service.js';
 import {
@@ -25,6 +26,7 @@ import { ClinicTimeService } from '../../common/time/clinic-time.service.js';
 import { diffValues, pickValues } from '../audit/audit-diff.util.js';
 import { AuditAction, AuditEntityType } from '../audit/audit.constants.js';
 import { AuditService } from '../audit/audit.service.js';
+import { AuditLog } from '../audit/entities/audit-log.entity.js';
 import {
   toBlogPost,
   toBlogPostSummary,
@@ -42,8 +44,8 @@ import type {
 } from './dto/blog.dto.js';
 import { BlogPost } from './entities/blog-post.entity.js';
 
-// The cover key is audited, so a replaced cover stays referenced (the
-// orphan sweep never removes it).
+// The cover key is audited (a replaced cover's key stays in the history; its
+// file is deleted once the replacement is committed).
 const BLOG_POST_AUDIT_FIELDS = [
   'title',
   'description',
@@ -161,7 +163,7 @@ export class BlogService {
     actor: Actor,
   ): Promise<BlogPostResponseDto> {
     const cover = image ? await this.storeCover(image) : null;
-    const post = await this.dataSource
+    const { post, replaced } = await this.dataSource
       .transaction(async (manager) => {
         const repository = manager.getRepository(BlogPost);
         const post = await repository.findOne({
@@ -197,18 +199,25 @@ export class BlogService {
             manager,
           );
         }
-        return after;
+        return { post: after, replaced: cover ? before.coverImageKey : null };
       })
       .catch(async (error: unknown) => {
         if (cover) await this.storage.discard(cover.key);
         throw error;
       });
+    // The old cover, once the new one is committed (a bundled cover in
+    // seed-data/media is never removed: only its copy in the uploads).
+    if (replaced) await this.storage.discard(replaced);
     return toBlogPost(post, (d) => this.time.toIso(d));
   }
 
-  // For good: out of every list, 404 afterwards. The row and its cover stay.
+  // For good: out of every list, 404 afterwards. The row stays (audit, the
+  // bundled-content ledger); its cover files are deleted from disk once the
+  // deletion is committed: the current one, and every one it replaced in case
+  // one was left (replaced before covers were deleted on replacement, or a
+  // removal that failed).
   async remove(id: string, actor: Actor): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    const covers = await this.dataSource.transaction(async (manager) => {
       const post = await manager.findOne(BlogPost, {
         where: { id, deletedAt: IsNull() },
         lock: { mode: 'pessimistic_write' },
@@ -224,7 +233,26 @@ export class BlogService {
         { oldValues: { title: post.title }, newValues: { deleted: true } },
         manager,
       );
+      const replaced = await manager.getRepository(AuditLog).find({
+        select: { oldValues: true },
+        where: {
+          action: AuditAction.BLOG_POST_UPDATED,
+          entityType: AuditEntityType.BLOG_POST,
+          entityId: id,
+        },
+      });
+      return new Set([
+        post.coverImageKey,
+        ...replaced.flatMap(({ oldValues }) =>
+          typeof oldValues?.coverImageKey === 'string'
+            ? [oldValues.coverImageKey]
+            : [],
+        ),
+      ]);
     });
+    // A bundled cover (seed-data/media) is never removed: only its copy in
+    // the uploads, if any.
+    for (const key of covers) await this.storage.discard(key);
   }
 
   async findPublic(
@@ -302,7 +330,7 @@ export class BlogService {
   private async storeCover(image: UploadedFileData): Promise<StoredCover> {
     // Size: the upload interceptor already answered 413 above MAX_UPLOAD_BYTES.
     const { file, type } = checkUpload(image, IMAGE_TYPES);
-    const key = `blog/${randomUUID()}.${type.extension}`;
+    const key = `${WEBSITE_UPLOAD_PREFIXES.blog}${randomUUID()}.${type.extension}`;
     await this.storage.put(key, file.buffer);
     return { key, type };
   }
