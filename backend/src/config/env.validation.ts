@@ -42,6 +42,7 @@ export interface EnvironmentVariables extends DatabaseEnv {
   CLINIC_NAME: string;
   CLINIC_PHONE: string;
   STORAGE_LOCAL_PATH: string;
+  SEED_DATA_PATH: string;
 }
 
 const databaseKeys = {
@@ -94,9 +95,12 @@ export const envSchema = Joi.object<EnvironmentVariables>({
   // Printed on receipts.
   CLINIC_NAME: Joi.string().trim().default('Rehab Clinic'),
   CLINIC_PHONE: Joi.string().trim().allow('').default(''),
-  // Root folder of the local-disk StorageService (expense receipts). Private:
-  // never served statically.
+  // Root folder of the local-disk FileStorage: every upload. Private: never
+  // served statically.
   STORAGE_LOCAL_PATH: Joi.string().default('./storage'),
+  // The website content that ships with the project (seed-data/README.md):
+  // the records the seed adds, and media/, FileStorage's read-only layer.
+  SEED_DATA_PATH: Joi.string().default('./seed-data'),
 });
 
 // Validates and converts raw env strings; unknown variables (PATH etc.) are

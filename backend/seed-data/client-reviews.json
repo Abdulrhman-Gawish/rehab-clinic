@@ -1,0 +1,470 @@
+[
+  {
+    "id": "b953e806-8878-43ed-a66b-207038a1ee83",
+    "reviewType": "VIDEO",
+    "clientName": "السيدة وائلة من العراق",
+    "keywords": [
+      "علاج طبيعى",
+      "انزلاق غضروفى",
+      "خشونة الركبة",
+      "التهاب الكتف",
+      "ريهاب"
+    ],
+    "isPublished": true,
+    "createdAt": "2024-10-03T09:00:00.000000Z",
+    "updatedAt": "2024-10-03T09:00:00.000000Z",
+    "content": "قصة نجاح رحلة تأهيل و علاج السيدة و ائلة من العراق من التهاب بالكتف و خشونة بالركبة و انزلاق غضروفى و حتى الشفاء الكامل بفضل الله",
+    "attachments": [
+      {
+        "id": "5c32dafb-6f0c-4db1-ab06-65117fe702de",
+        "fileName": "وائلة-11.mp4",
+        "fileKey": "client-reviews/b2702a86-2901-4adc-b44c-d91cafc7b36c.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:58:59.857600Z",
+        "sizeBytes": 16760111,
+        "sha256": "facc578229de7cda3edd1555396dbf70efab25aace5440816c68647910b18392"
+      },
+      {
+        "id": "e4cc1f79-ab1a-494d-a4a9-11865119ad87",
+        "fileName": "وائلة-11-frameat0m35s.jpg",
+        "fileKey": "client-reviews/974b6779-88a0-4140-b544-8b620a469853.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:58:59.858787Z",
+        "sizeBytes": 270044,
+        "sha256": "7cfcdf39614e597a7bdc16c317a718d08760028a1d608f42f44ec5562f38a3dc"
+      }
+    ]
+  },
+  {
+    "id": "413be998-f67f-46ea-aace-e9ba342d1f34",
+    "reviewType": "VIDEO",
+    "clientName": "السيدة فايزة من العراق",
+    "keywords": [
+      "مفصل الكتف",
+      "شلل",
+      "الم القدم",
+      "علاج طبيعى",
+      "ريهاب"
+    ],
+    "isPublished": true,
+    "createdAt": "2024-10-05T09:01:00.000000Z",
+    "updatedAt": "2024-10-05T09:01:00.000000Z",
+    "content": "رحلة نجاح شفاء و إعادة تأهيل السيد فايزة من مشكلة فى مفصل الكتف و كانت تحتاج إلى تغيير \n مفصل الكتف مع وجود شبه شلل فى القدم اليمنى و تم عمل برنامج تأهيلى مناسب و بفضل الله تم الشفاء التام و عادت لممارسة حياتها بشكل طبيعى دون أى تدخل جراحى",
+    "attachments": [
+      {
+        "id": "1e771567-4c53-4c5b-b6c8-83bd918aa37c",
+        "fileName": "فايزة-2(1).mp4",
+        "fileKey": "client-reviews/822f285d-2001-48f0-84e0-a73d3ebb0c26.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:58:59.955126Z",
+        "sizeBytes": 43657653,
+        "sha256": "af3c2f68942ff58fa4181e165631533112ac95d10ab333fa147a45f8207b071c"
+      },
+      {
+        "id": "fb37cad6-c53a-46cf-a2ba-f859f554a113",
+        "fileName": "فايزة-2(1)-frameat0m2s.jpg",
+        "fileKey": "client-reviews/90750b53-65e1-44b8-b0e7-82b886c31202.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:58:59.957136Z",
+        "sizeBytes": 175851,
+        "sha256": "aacaebeb268b21d1fe5b4f8fe211260acb29faef1ad0ebcaa3c0f9271986b6dd"
+      }
+    ]
+  },
+  {
+    "id": "d5a36ad2-a7bc-45f6-bd71-22335f6574a2",
+    "reviewType": "VIDEO",
+    "clientName": "الاستاذ سلام من العراق",
+    "keywords": [
+      "الام الظهر",
+      "انزلاق غضروفى",
+      "تمزق العضلات",
+      "علاج طبيعى",
+      "ريهاب"
+    ],
+    "isPublished": true,
+    "createdAt": "2024-10-06T09:02:00.000000Z",
+    "updatedAt": "2024-10-06T09:02:00.000000Z",
+    "content": "قصة نجاح علاج و إعادة تأهيل الاستاذ سلام و الذى كان يعانى من انزلاق غضروفى و تمزق بعضلات الظهر و بفضل الله عاد الى ممارسة حياته الطبيعية دون اى تدخل جراحى",
+    "attachments": [
+      {
+        "id": "5363a284-17b5-4e5e-81a0-9440cb2dfe9a",
+        "fileName": "اسلام.mp4",
+        "fileKey": "client-reviews/8abd4d0a-ce46-4a66-8c9f-28139054af43.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:58:59.998324Z",
+        "sizeBytes": 20041419,
+        "sha256": "b31fbf2aa9bd8dfdda2447c4c72771282a7c6f514f4717c8cd63246b334e0eeb"
+      },
+      {
+        "id": "ec1f4aba-81dc-4d87-9e86-d0e24b79d4dd",
+        "fileName": "اسلام-frameat0m1s.jpg",
+        "fileKey": "client-reviews/d67aaa7a-6109-48af-9179-93e6b34a0b34.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:58:59.998950Z",
+        "sizeBytes": 192083,
+        "sha256": "1bcdb2895d027efca1deae4a5756cd6cb422c4d98b88f718cd0566cebe24fb04"
+      }
+    ]
+  },
+  {
+    "id": "62df693b-9bb4-4b99-946a-2489b7462215",
+    "reviewType": "VIDEO",
+    "clientName": "كابتن احمد حسن مدرب تنس و قصة علاجه من الرباط الصليبى",
+    "keywords": [
+      "الرباط الصليبى",
+      "تاهيل",
+      "علاج طبيعي",
+      "إعادة تاهيل"
+    ],
+    "isPublished": true,
+    "createdAt": "2024-10-12T09:03:00.000000Z",
+    "updatedAt": "2024-10-12T09:03:00.000000Z",
+    "content": "كابتن احمد حسن مدرب تنس بوادى دجله يحكى قصة شفائه وإعادة تأهيل بعد اصابتهم بالرباط الصليبى",
+    "attachments": [
+      {
+        "id": "01f9361f-add7-4e6b-ad7d-630dd1317241",
+        "fileName": "1000111424.mp4",
+        "fileKey": "client-reviews/70c9f11c-5b74-4b20-97b4-1ba1034e5f72.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:00.146395Z",
+        "sizeBytes": 38174503,
+        "sha256": "0853892dd15b703d9a452773c1b5fd7e95c7ff540b204a7ad99d9d7348a937be"
+      },
+      {
+        "id": "a6e8f228-f2b5-44d5-bfd1-989f5c784533",
+        "fileName": "1000111426.jpg",
+        "fileKey": "client-reviews/67c7ca1e-3a31-41fc-84a7-882fe126ec3a.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:00.146952Z",
+        "sizeBytes": 709075,
+        "sha256": "cd40a61d04764be48944703b4969a12ddd18fde630acb250cc616f2973c4ec34"
+      }
+    ]
+  },
+  {
+    "id": "bab945c5-0056-4145-97c7-f03f1e2e4553",
+    "reviewType": "VIDEO",
+    "clientName": "رأى أحد مرضانا السوريين",
+    "keywords": [
+      "سوريا",
+      "علاج طبيعى",
+      "إعادة تاهيل",
+      "ريكفرى"
+    ],
+    "isPublished": true,
+    "createdAt": "2024-10-12T09:04:00.000000Z",
+    "updatedAt": "2024-10-12T09:04:00.000000Z",
+    "content": "راى حد المرضى السوريين الذين لقوا جلسات علاج طبيعى فى مركز ريهاب للعلاج الطبيعى",
+    "attachments": [
+      {
+        "id": "765a684a-4c10-4c8b-abde-471e7ced9d16",
+        "fileName": "1000111427.mp4",
+        "fileKey": "client-reviews/a1e6244b-a7b2-479a-a7a3-5ee3a435f412.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:00.199393Z",
+        "sizeBytes": 4991393,
+        "sha256": "2fe540231607a83fd37251c10935ec3b349c48cb1274d34c6fe0a4c1d428945d"
+      },
+      {
+        "id": "9b580f77-3a8a-493a-bba8-98bed441211f",
+        "fileName": "1000111432.jpg",
+        "fileKey": "client-reviews/87063bfc-c0a4-487d-a52a-45d82e0f50ea.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:00.199890Z",
+        "sizeBytes": 322479,
+        "sha256": "a111839a7b0508a4ec7506f6dc24de4aa1ec8e36c1a1f7ab5f6bdb717f39d395"
+      }
+    ]
+  },
+  {
+    "id": "26c3f76d-56a3-43cb-858f-082e58ff9c70",
+    "reviewType": "VIDEO",
+    "clientName": "قصة نجاح تأهيل كابت احمد حسن من الاصابة بالرباط الصليبى",
+    "keywords": [
+      "الرباط الصليبى",
+      "اعادة تاهيل",
+      "علاج طبيعى",
+      "ريهاب",
+      "اصابات الرياضين"
+    ],
+    "isPublished": true,
+    "createdAt": "2024-10-15T09:05:00.000000Z",
+    "updatedAt": "2024-10-15T09:05:00.000000Z",
+    "content": "قصة نجاح تأهيل كابت احمد حسن مدرب التنس بوادى دجلة و شافائه من الاصابة بالرباط الصليبى",
+    "attachments": [
+      {
+        "id": "692ff745-693e-4750-9990-3219d2d8e6d5",
+        "fileName": "AQOODqfq7pmQ7LftykZq3Lwc_12X3jxgHTpMXMIRQ8aqUM7koKy0vSAGTpAUCDtomVX1JQT6YQdnMBmiMKPrVxZk.mp4",
+        "fileKey": "client-reviews/641505a8-8ed9-4a39-bd94-517b92e0f9a0.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:00.489848Z",
+        "sizeBytes": 38174503,
+        "sha256": "0853892dd15b703d9a452773c1b5fd7e95c7ff540b204a7ad99d9d7348a937be"
+      },
+      {
+        "id": "51da848c-9b42-4516-b24e-590ca66c7e98",
+        "fileName": "AQOODqfq7pmQ7LftykZq3Lwc_12X3jxgHTpMXMIRQ8aqUM7koKy0vSAGTpAUCDtomVX1JQT6YQdnMBmiMKPrVxZk-frameat0m32s.jpg",
+        "fileKey": "client-reviews/6acf2405-5097-4b48-872a-8159a04ea441.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:00.490539Z",
+        "sizeBytes": 125127,
+        "sha256": "c273ba85d04bf4d5ebb1afb96ba683c69e4f226e72e62453261ee010e3f5b869"
+      }
+    ]
+  },
+  {
+    "id": "8b47cb9b-8c81-42a1-b18f-c5b9acc8a019",
+    "reviewType": "VIDEO",
+    "clientName": "كابتن محمود عصام يروي رحلته العلاجية الناجحة مع مركز ريهاب للتأهيل استعدادًا للبطولات",
+    "keywords": [
+      "علاد طبيعى",
+      "اصابات الملاعب",
+      "ريهاب",
+      "review",
+      "اعادة تاهيل"
+    ],
+    "isPublished": true,
+    "createdAt": "2024-11-09T10:06:00.000000Z",
+    "updatedAt": "2024-11-09T10:06:00.000000Z",
+    "content": "كابتن محمود عصام  يشارك تجربته مع مركز ريهاب للعلاج الطبيعي والتأهيل، حيث يتلقى العلاج منذ 2015 مع دكتور محمد يحيى  وفريقه. بعد تعرضه لإصابة في معصم اليد ، عاد للعب بعد 9 جلسات علاجية، ويعمل حاليًا على تحسين حركته الجسدية استعدادًا للبطولات القادمة.",
+    "attachments": [
+      {
+        "id": "f5ce83af-5adb-4c66-9819-3847ed290910",
+        "fileName": "WhatsAppVideo2024-11-08at20.56.25_7f8e13f1.mp4",
+        "fileKey": "client-reviews/49768cf7-9453-40bb-a2c7-5f2050d7acb1.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:00.635572Z",
+        "sizeBytes": 16727251,
+        "sha256": "432cd0cf9a40f4214b3aac020a20ac4533e2e44d29e046fa9f3de6deb6f9690d"
+      },
+      {
+        "id": "eb74a934-e215-4762-92b9-f9b56ad4278f",
+        "fileName": "1108-frameat0m47s.jpg",
+        "fileKey": "client-reviews/26793cec-36a7-4172-b0bc-302f72393967.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:00.637036Z",
+        "sizeBytes": 246083,
+        "sha256": "b4f8e6c74ff166616fc40417bd323841ab1fa6595ea4e5831531e7ed0e5df212"
+      }
+    ]
+  },
+  {
+    "id": "f50251ab-361e-4b9f-8670-37a783136d3f",
+    "reviewType": "VIDEO",
+    "clientName": "تجربتي مع مركز ريهاب فقدت الوزن و وصلت للرشاقة",
+    "keywords": [
+      "ريفيوهات",
+      "علاج طبيعى",
+      "ريهاب",
+      "تخسيس",
+      "نحت القوام"
+    ],
+    "isPublished": true,
+    "createdAt": "2024-11-10T10:07:00.000000Z",
+    "updatedAt": "2024-11-10T10:07:00.000000Z",
+    "content": "الأستاذ كريم إمام يشارك معنا تجربته الناجحة مع مركز ريهاب للعلاج الطبيعي، وكيف استطاع خفض وزنه والوصول إلى الوزن المثالي في وقت قصير. ويحدثنا عن التغيير الكبير الذي شعر به بعد تحقيق هدفه في الرشاقة واللياقة.",
+    "attachments": [
+      {
+        "id": "14ba2cdf-a3b0-4277-a2a2-8e92591766fc",
+        "fileName": "1107(1).mp4",
+        "fileKey": "client-reviews/1003990d-1d97-4456-a089-d5446e197ca5.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:00.809958Z",
+        "sizeBytes": 84978865,
+        "sha256": "6d1c53a3f34c9c205dd48f59158ea879e7642731ac67934ce2c0c3b0fe6ad073"
+      },
+      {
+        "id": "b2cf90ca-9f75-4fca-b49e-5ee8102af894",
+        "fileName": "1107(1)-frameat0m29s.jpg",
+        "fileKey": "client-reviews/bd4d90a8-3b7d-4161-b593-9a417392788e.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:00.810740Z",
+        "sizeBytes": 146162,
+        "sha256": "e6721ecff719ec13a2ff43e25c58c52b5e5b42b51ad2883067caad74fd1a2f2b"
+      }
+    ]
+  },
+  {
+    "id": "3ac8efd6-c7f6-4e82-a232-d002dc977477",
+    "reviewType": "VIDEO",
+    "clientName": "تجربة السيدة زينب مع العلاج الطبيعي",
+    "keywords": [
+      "العلاج الطبيعى",
+      "الام الظهر",
+      "الام القدمين",
+      "مركز ريهاب للعلاج الطبيعى",
+      "اعادة تاهيل"
+    ],
+    "isPublished": true,
+    "createdAt": "2025-02-06T10:08:00.000000Z",
+    "updatedAt": "2025-02-06T10:08:00.000000Z",
+    "content": "شاهدوا تجربة السيدة زينب مع العلاج الطبيعي بمركز ريهاب للعلاج الطبيعى و التأهيل! ✨\nكانت تعاني من آلام الظهر والقدمين لفترة طويلة، ولكن بفضل العلاج الطبيعي، استعدت راحتها ونشاطها.\nاستلهموا من قصتها وابدأوا رحلتكم نحو صحة أفضل!",
+    "attachments": [
+      {
+        "id": "874841a5-4647-4267-b27e-d2cd69bf6a13",
+        "fileName": "WhatsAppVideo2025-01-16at09.36.53_9300e2f3.mp4",
+        "fileKey": "client-reviews/604c2710-87e6-4ace-a507-8a3202c764ac.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:00.842002Z",
+        "sizeBytes": 6534327,
+        "sha256": "696369c678f829460a37b3cc2afd208bf5d3edec43ec36ec79caea1757ce6c49"
+      },
+      {
+        "id": "686f0401-e079-4f09-9343-d5f61081a940",
+        "fileName": "WhatsAppVideo2025-01-16at09.36.53_9300e2f3-frameat0m10s.jpg",
+        "fileKey": "client-reviews/7843fa8f-645a-464c-bb6e-278b537554ae.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:00.842683Z",
+        "sizeBytes": 94331,
+        "sha256": "3b87de2611e942449aab1f4a868a9fcaf3e3a7cc5067ef356a86437e35bdc79e"
+      }
+    ]
+  },
+  {
+    "id": "74c7d8ac-bfcf-4cbd-969c-78c69c1d7391",
+    "reviewType": "VIDEO",
+    "clientName": "العلاج الطبيعي والتأهيل بعد إصابة الرباط الصليبي",
+    "keywords": [
+      "العلاج الطبيعى",
+      "الرباط الصليبى",
+      "اصابات الرياضيين",
+      "تاهيل",
+      "مركز ريهاب"
+    ],
+    "isPublished": true,
+    "createdAt": "2025-03-20T10:09:00.000000Z",
+    "updatedAt": "2025-03-20T10:09:00.000000Z",
+    "content": "م.محمد فتحى وصل مركز ريهاب للعلاج الطبيعي والتأهيل بعد إصابة الرباط الصليبي، وكانت حركته محدودة والألم شديد. لكن مع برنامج علاجي متخصص وتمارين موجهة، قدر يرجع لحياته الطبيعية بقوة وثقة! 👏\n✅ علاج طبيعي متقدم\n✅ تأهيل رياضي فعال\n✅ متابعة دقيقة حتى الشفاء\nلو عندك إصابة رياضية، متستسلمش! احجز جلستك الآن وابدأ رحلة التعافي. 📩💙 #علاج_الرباط_الصليبي #ريفيو #العلاج_الطبيعي #مركز_ريهاب_ريهاب_للعلاج #نعيد_تاهيلك_لحياة_افضل",
+    "attachments": [
+      {
+        "id": "fbe1cfcb-42d1-4a0a-b083-404e3195fbf7",
+        "fileName": "محمدفتحى.mp4",
+        "fileKey": "client-reviews/37e2bb8f-92a7-4393-b8e6-3470798130a5.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:01.210966Z",
+        "sizeBytes": 196957111,
+        "sha256": "5745299aa47908edd66b15187f9071393958d1f45055a3d1e44df0c8c0d81f24"
+      },
+      {
+        "id": "d64dd978-30fd-4602-8c17-d93b67947bb0",
+        "fileName": "الرباطالصليبى-frameat0m6s.jpg",
+        "fileKey": "client-reviews/ccdcce70-d2e3-4b80-9e9b-bdf02a65edf2.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:01.211571Z",
+        "sizeBytes": 214649,
+        "sha256": "702e2cafd0e03db30274340a58d6e2a9a672f2e81f79409ff673e1e1c189dc1b"
+      }
+    ]
+  },
+  {
+    "id": "7320469f-d089-43e9-8ea8-b72f81c8d97c",
+    "reviewType": "VIDEO",
+    "clientName": "رحلة تحسن مريض عراقى مصاب بشلل رباعى",
+    "keywords": [
+      "العراق",
+      "علاج طبيعى فى مصر",
+      "الشلل الرباعى",
+      "علاج طبيعى",
+      "اعادة تاهيل"
+    ],
+    "isPublished": true,
+    "createdAt": "2025-05-04T09:10:00.000000Z",
+    "updatedAt": "2025-05-04T09:10:00.000000Z",
+    "content": "رحلة تحسن احد مرضانا من دولة العراق مصاب بالشلل الرباعى",
+    "attachments": [
+      {
+        "id": "b8d0a4ac-a589-4b65-aa31-4ec7d0626679",
+        "fileName": "رحلةتحسنمريضعراقىمصاببشللرباعى.mp4",
+        "fileKey": "client-reviews/c25b8e5e-9802-4868-b8a2-6055074f0b8d.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:01.538866Z",
+        "sizeBytes": 66399376,
+        "sha256": "5df9a2f7a487a75392fc832e670fab9f4ae2be8aabf3e6f1bd3d041c6aa5394f"
+      },
+      {
+        "id": "a3805226-196e-4f72-ac9d-97f659565da7",
+        "fileName": "رحلةتحسنمريضعراقىمصاببشللرباعى-frameat0m7s.jpg",
+        "fileKey": "client-reviews/2e6431d9-1954-4cef-85cc-c2bc804237a5.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:01.540992Z",
+        "sizeBytes": 282523,
+        "sha256": "e04cdb39742cac7d1bfd913a2c602d77548a8dcb8d5473e611f21c808236541e"
+      }
+    ]
+  },
+  {
+    "id": "86dbe637-ef42-4bd2-ba99-f186b4e9b5a2",
+    "reviewType": "VIDEO",
+    "clientName": "من اراء بعض عملاؤنا",
+    "keywords": [
+      "علاج طبيعى",
+      "ريفيو",
+      "review",
+      "الام العظام",
+      "علاج طبيعى فى مصر"
+    ],
+    "isPublished": true,
+    "createdAt": "2025-07-26T09:11:00.000000Z",
+    "updatedAt": "2025-07-26T09:11:00.000000Z",
+    "content": "كلمة شكر واحدة بتفرق معانا كتير\nشكرًا لكل مريض وثق فينا\nشكرًا لكل حد شاركنا رحلته مع الألم وشفاؤه\nالحمد لله إننا كنا سبب – بعد فضل ربنا – في إنكم ترجعوا لحياتكم الطبيعية\nقصصكم بتدينا دافع نكمل\nوشهادتكم بتأكد إننا على الطريق الصح\n#review  #نعيد_تاهيلك_لحياة_افضل #مركز_ريهاب_للعلاج_الطبيعى \n#علاج_طبيعى",
+    "attachments": [
+      {
+        "id": "64303dac-7f8b-4ba3-8804-e1cd75695949",
+        "fileName": "0721(2).mp4",
+        "fileKey": "client-reviews/5b60a022-1a7c-430f-bcce-18d528b70355.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:02.186848Z",
+        "sizeBytes": 132427638,
+        "sha256": "3527bb4022a69318b99537c6751f75edb08b37f781a8709075118e7258109486"
+      },
+      {
+        "id": "6640dc5c-486a-4dcb-85e6-ad92d2fbf596",
+        "fileName": "0721(2)-frameat0m1s.jpg",
+        "fileKey": "client-reviews/649cb96f-937e-4e6f-b5d5-b7811583d022.jpg",
+        "mimeType": "image/jpeg",
+        "createdAt": "2026-12-02T09:59:02.188299Z",
+        "sizeBytes": 172430,
+        "sha256": "df6ebf68840e4dddcf98989f0ebd292a4b58854f1b6d95d61ab066fe47f2feed"
+      }
+    ]
+  },
+  {
+    "id": "2af01e5f-2237-4e92-863e-a199bb9b48fd",
+    "reviewType": "VIDEO",
+    "clientName": "مريضنا اليمني الكريم خضع لبرنامج تأهيل متكامل في مركزريهاب للعلاج الطبيعى",
+    "keywords": [
+      "خشونة الركبة",
+      "الم الظهر",
+      "علاج طبيعى",
+      "ريفيو",
+      "العلاج فى مصر",
+      "مريض يمنى",
+      "اعادة تاهيل"
+    ],
+    "isPublished": true,
+    "createdAt": "2025-10-15T09:12:00.000000Z",
+    "updatedAt": "2025-10-15T09:12:00.000000Z",
+    "content": "مريضنا اليمني الكريم خضع لبرنامج تأهيل متكامل في مركزريهاب للعلاج الطبيعى وبفضل الله ثم بجهود فريقنا الطبي المتخصص، تمكن من استعادة وظائفه الحركية بشكل كامل.\nنحن نؤمن بأن كل مريض له قصة، ورسالتنا هي تحويل هذه القصص إلى نهايات سعيدة.",
+    "attachments": [
+      {
+        "id": "1fcbdb4e-1832-49dd-a61a-8a9261c4d5be",
+        "fileName": "WhatsAppVideo2025-10-10at17.38.47_4b592653.mp4",
+        "fileKey": "client-reviews/5a8eb776-0eaf-4f78-a83d-090e640d87f3.mp4",
+        "mimeType": "video/mp4",
+        "createdAt": "2026-12-02T09:59:02.521531Z",
+        "sizeBytes": 18160697,
+        "sha256": "fb3c1b7a14722eb22d4c50cb628728a4e8c078268ed1228bf994692eab23f5db"
+      },
+      {
+        "id": "33cfc635-7033-46ff-9446-4c6659160039",
+        "fileName": "Snapshot.PNG",
+        "fileKey": "client-reviews/4564e609-b3d7-4290-8dff-515da0f75221.png",
+        "mimeType": "image/png",
+        "createdAt": "2026-12-02T09:59:02.522015Z",
+        "sizeBytes": 739151,
+        "sha256": "4f2b1d0da8e22ef3efdf8c78204f7ea3487c391d3ac3bf38f67e43684c00a44d"
+      }
+    ]
+  }
+]

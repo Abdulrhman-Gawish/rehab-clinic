@@ -8,5 +8,7 @@
 !nest-cli.json
 !src/
 !docker-entrypoint.sh
+# The website content that ships with the project (records + ~900 MB of media, Git LFS): baked into the image.
+!seed-data/
 # Unit tests live next to the code; the build ignores them anyway.
 src/**/*.spec.ts

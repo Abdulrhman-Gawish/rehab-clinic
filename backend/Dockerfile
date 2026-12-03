@@ -4,7 +4,7 @@
 #
 #   build      all dependencies + `nest build` (TypeScript -> dist/)
 #   prod-deps  runtime dependencies only (`npm ci --omit=dev`), cached on the lockfile alone
-#   runtime    dist/ + production node_modules; nothing else from the source tree
+#   runtime    dist/ + production node_modules + seed-data/ (the bundled website content); nothing else
 #
 # No configuration or secret is baked in: everything comes from the environment at run time (backend/.env and
 # database/.env through docker-compose.yml). The database wait, the migrations and the first-OWNER seed run when the
@@ -31,13 +31,19 @@ RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
-    STORAGE_LOCAL_PATH=/app/storage
+    STORAGE_LOCAL_PATH=/app/storage \
+    SEED_DATA_PATH=/app/seed-data
 WORKDIR /app
+# The bundled website content (seed-data/README.md): the records the seed adds to an empty database, and the media
+# the API reads in place (read-only, owned by root). First, so a code change never copies its ~900 MB again.
+COPY seed-data ./seed-data
 # package.json carries "type": "module", which Node needs to load dist/ as ES modules.
 COPY package.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY docker-entrypoint.sh ./
+# Stops the build if a media file is missing or is a Git LFS pointer (a clone made without Git LFS).
+RUN node dist/database/check-bundled-content.js
 # The code stays owned by root (read-only for the app). Only storage/ is writable: uploads go there, on a volume.
 # (A recursive chown of /app would copy node_modules into a second layer.)
 RUN mkdir -p storage && chown node:node storage

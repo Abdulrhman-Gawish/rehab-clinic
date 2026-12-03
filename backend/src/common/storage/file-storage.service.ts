@@ -22,10 +22,20 @@ export interface StoredKey {
 // Keys are generated server-side; this also blocks path traversal.
 const SAFE_KEY = /^[a-z0-9][a-z0-9/_.-]*$/i;
 
+// The website media that may come from the bundled layer: blog covers and the
+// files of client reviews and previous works. Never patients' or expenses'.
+export const BUNDLED_PREFIXES = ['blog/', 'client-reviews/'];
+
 /**
- * Private files on local disk under STORAGE_LOCAL_PATH (expense receipts,
- * patient attachments). Files are only ever streamed through authorized
- * endpoints, never served statically.
+ * Private files on local disk, in two layers:
+ * - runtime, under STORAGE_LOCAL_PATH (the Docker volume): every upload
+ *   (expense receipts, patient attachments, blog covers, review files) is
+ *   written, listed and deleted here;
+ * - bundled, under SEED_DATA_PATH/media: the website media that ships with
+ *   the project (seed-data/README.md). Read only: a website key that the
+ *   runtime layer doesn't have is read from there.
+ * Files are only ever streamed through authorized endpoints, never served
+ * statically.
  *
  * A file is written before the transaction that records it commits. Callers
  * use a fresh random key per upload and `discard` it when the transaction
@@ -36,9 +46,26 @@ const SAFE_KEY = /^[a-z0-9][a-z0-9/_.-]*$/i;
 export class FileStorage {
   private readonly logger = new Logger(FileStorage.name);
   private readonly root: string;
+  private readonly bundledRoot: string;
 
   constructor(config: ConfigService<EnvironmentVariables, true>) {
     this.root = resolve(config.get('STORAGE_LOCAL_PATH', { infer: true }));
+    this.bundledRoot = resolve(
+      config.get('SEED_DATA_PATH', { infer: true }),
+      'media',
+    );
+  }
+
+  // For scripts that run without Nest: the same settings and defaults, read
+  // from the environment.
+  static fromEnv(env: NodeJS.ProcessEnv = process.env): FileStorage {
+    const settings: Record<string, string> = {
+      STORAGE_LOCAL_PATH: env.STORAGE_LOCAL_PATH ?? './storage',
+      SEED_DATA_PATH: env.SEED_DATA_PATH ?? './seed-data',
+    };
+    return new FileStorage({
+      get: (name: string) => settings[name],
+    } as unknown as ConfigService<EnvironmentVariables, true>);
   }
 
   // Never overwrites ('wx'). A failed write removes what it left behind.
@@ -101,17 +128,26 @@ export class FileStorage {
   }
 
   // `size` is the whole file's; with a range the stream holds only that part.
+  // The runtime layer first, then (website media only) the bundled one.
   async get(key: string, range?: ByteRange): Promise<StoredFile> {
-    const path = this.pathFor(key);
-    try {
-      const { size } = await stat(path);
-      return { stream: createReadStream(path, range), size };
-    } catch {
-      throw new NotFoundException('File not found');
+    const paths = [this.pathFor(key)];
+    if (BUNDLED_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+      paths.push(this.pathIn(this.bundledRoot, key));
     }
+    for (const path of paths) {
+      let size: number;
+      try {
+        ({ size } = await stat(path));
+      } catch {
+        continue;
+      }
+      return { stream: createReadStream(path, range), size };
+    }
+    throw new NotFoundException('File not found');
   }
 
   // Every stored file under `prefix` (e.g. 'patients/'), for the orphan sweep.
+  // Runtime layer only: the bundled files are never orphans.
   async list(prefix: string): Promise<StoredKey[]> {
     const dir = resolve(this.root, prefix);
     if (!dir.startsWith(this.root + sep)) {
@@ -136,12 +172,17 @@ export class FileStorage {
     return keys;
   }
 
+  // In the runtime layer: the only one written to or deleted from.
   private pathFor(key: string): string {
+    return this.pathIn(this.root, key);
+  }
+
+  private pathIn(root: string, key: string): string {
     if (!SAFE_KEY.test(key) || key.includes('..')) {
       throw new Error(`Unsafe storage key: ${key}`);
     }
-    const path = resolve(this.root, key);
-    if (!path.startsWith(this.root + sep)) {
+    const path = resolve(root, key);
+    if (!path.startsWith(root + sep)) {
       throw new Error(`Storage key escapes the root: ${key}`);
     }
     return path;
